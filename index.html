@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- YouTube 嵌入需要 Referer，少了這行可能出現「錯誤 153」 -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Jeopardy 之夜</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Noto+Sans+TC:wght@400;700;900&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#7d1424;--deep:#3b0610;--tile:#560c18;--ink:#fff3e0;--soft:#f0c3b4;--hot:#46e6d2;--hotink:#04302b;--bad:#ff8f7a;--num:"Bowlby One","Noto Sans TC",sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,4vw,44px);font-weight:900;line-height:1.1}h2{font-size:22px;font-weight:900}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 18px;border:0;border-radius:6px;background:var(--deep);font-weight:700;cursor:pointer}
+button:hover{background:#22030a}button:disabled{opacity:.4;cursor:default}
+button.go{background:var(--hot);color:var(--hotink)}button.go:hover{background:#8df5e8}
+button.no{background:var(--bad);color:#3b0610}
+input:not([type=checkbox]):not([type=range]),select,textarea{width:100%;min-height:44px;padding:8px 12px;border:1px solid #b4606b;border-radius:6px;background:var(--deep)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--hot)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+a{color:var(--hot)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.grow{flex:1}
+.soft{color:var(--soft);font-size:14px}
+[hidden]{display:none!important}
+.view{padding:20px clamp(12px,2.5vw,36px)}
+.secret{-webkit-text-security:disc}
+/* 首頁 */
+#home{max-width:1240px;margin:auto}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px;margin-top:28px}
+.cols section{display:grid;gap:12px;align-content:start}
+.pl{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center}
+.pl b{font:20px var(--num);text-align:center}.pl button{padding:0}
+#qr svg,#qr img{width:200px;height:200px;background:#fff;border-radius:6px;display:block}
+/* 題板 */
+.board{display:grid;gap:6px;background:var(--deep);padding:6px}
+.board>*{background:var(--tile);display:grid;place-items:center;text-align:center;border-radius:0;padding:6px;min-height:0}
+.board .cat{font-weight:900;font-size:clamp(13px,1.9vw,28px);line-height:1.2;overflow-wrap:anywhere}
+.board button{font:clamp(18px,3.6vw,56px)/1 var(--num);color:var(--ink)}
+.board button:hover:not(:disabled){background:var(--hot);color:var(--hotink)}
+.board button:disabled{opacity:1;color:transparent}
+#game{display:grid;grid-template-rows:auto 1fr auto;height:100dvh;gap:10px;padding:10px}
+#stage{position:relative;min-height:0;display:grid}
+#stage .board{height:100%}
+#scores{display:flex;gap:8px}
+#scores button{flex:1;padding:8px;line-height:1.2;border:4px solid transparent;overflow:hidden}
+#scores b{display:block;font:clamp(18px,2.6vw,36px)/1.1 var(--num)}
+#scores .neg b{color:var(--bad)}
+#scores .ctl{border-bottom-color:var(--ink)}
+#scores .hit{background:var(--hot);color:var(--hotink)}#scores .hit b{color:inherit}
+#scores .out{opacity:.45}
+/* 題目 */
+#clue{background:var(--tile);display:grid;grid-template-rows:auto 1fr auto auto;gap:10px;padding:14px;min-height:0;overflow:auto}
+#clue .q{font-weight:900;font-size:clamp(24px,4.4vw,64px);line-height:1.3;text-align:center;white-space:pre-wrap;max-width:24em;margin:auto}
+#clue.hasm .q{font-size:clamp(18px,2.3vw,32px)}
+#ans{color:var(--hot);font-weight:900;font-size:clamp(24px,3.6vw,50px);text-align:center;line-height:1.25}
+#mid{display:grid;grid-template-rows:1fr;gap:10px;min-height:0;justify-items:center}
+#clue.hasm #mid{grid-template-rows:auto minmax(180px,1fr)}
+#media{width:100%;min-height:0;display:grid;grid-template-rows:1fr auto;gap:8px}
+#frame{position:relative;height:100%;aspect-ratio:16/9;max-width:100%;margin:auto;background:#000;overflow:hidden;min-height:0}
+#frame>*{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:contain}
+#frame.aud{background:var(--deep)}
+#frame .shield{background:transparent}
+#frame .cover{background:var(--deep);display:grid;place-items:center;font-weight:900;font-size:clamp(20px,3vw,40px);text-align:center}
+#frame .strip{height:22%;bottom:auto;background:var(--deep)}
+#frame .err{background:var(--deep);display:grid;place-content:center;gap:10px;text-align:center;padding:16px}
+.timer{height:14px;background:var(--deep)}.timer i{display:block;height:100%;background:var(--ink);width:0;margin:auto}
+.timer.hot i{background:var(--hot)}
+.ctr{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+.big{font-size:clamp(28px,5vw,72px);font-weight:900;line-height:1.15;text-align:center}
+.panel{background:var(--tile);display:grid;place-content:center;gap:20px;padding:20px;overflow:auto;justify-items:center;text-align:center}
+.wg{display:grid;grid-template-columns:auto 130px 1fr;gap:10px;align-items:center;text-align:left}
+.rank{display:grid;grid-template-columns:auto auto auto;gap:6px 28px;font-size:clamp(20px,3vw,40px);font-weight:900;text-align:left;align-items:baseline}
+.rank b{font-family:var(--num);font-weight:400;text-align:right}
+/* 編輯 */
+#edit .board{grid-template-columns:repeat(6,minmax(130px,1fr));margin-top:14px}
+#edit .scroll{overflow-x:auto}
+#edit .board button{font-size:14px;line-height:1.35;font-family:inherit;font-weight:700;min-height:92px;align-content:start;justify-items:start;text-align:left;overflow:hidden}
+#edit .board button b{font:18px var(--num)}
+#edit .board .void{color:var(--soft)}
+#edit .tag{background:var(--hot);color:var(--hotink);font-size:13px;padding:0 6px;border-radius:3px;font-weight:700}
+.tabs [aria-pressed=true]{background:var(--ink);color:var(--deep)}
+dialog{border:0;border-radius:8px;background:var(--bg);color:var(--ink);width:min(680px,94vw);max-height:92dvh;padding:22px}
+dialog::backdrop{background:#1a0207cc}
+dialog form{display:grid;gap:12px}dialog label{display:grid;gap:4px;font-weight:700}
+dialog label.ck{display:flex;gap:10px;align-items:center}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#prev{height:230px;display:grid}
+/* 手機 */
+#phone{min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto;gap:16px;text-align:center;user-select:none;-webkit-user-select:none}
+#phone form{display:grid;gap:14px;align-content:center;max-width:420px;width:100%;margin:auto}
+#bz{width:min(78vw,56dvh);aspect-ratio:1;border-radius:50%;margin:auto;font-size:36px;font-weight:900;background:var(--deep);touch-action:manipulation;padding:10px}
+#bz.open{background:var(--hot);color:var(--hotink)}#bz.won{background:var(--ink);color:var(--deep)}#bz.lock{background:var(--bad);color:var(--deep)}
+#toast{position:fixed;left:50%;top:10px;transform:translateX(-50%);background:var(--ink);color:var(--deep);padding:10px 18px;border-radius:6px;font-weight:700;max-width:90vw;z-index:99}
+@media(max-width:800px){.cols{grid-template-columns:minmax(0,1fr)}.wg{grid-template-columns:1fr 100px}.wg input:nth-of-type(2){grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<main id="home" class="view" hidden>
+  <h1 id="hTitle"></h1>
+  <div class="cols">
+    <section>
+      <h2>玩家或隊伍</h2>
+      <div id="players" style="display:grid;gap:8px"></div>
+      <div class="row"><button id="addP">加一位</button><span class="soft">左邊的數字就是他的鍵盤搶答鍵</span></div>
+      <div class="row" style="margin-top:10px">
+        <button class="go" id="start">開始新遊戲</button>
+        <button id="resume" hidden>繼續上次的遊戲</button>
+        <button id="toEdit">編輯題目</button>
+      </div>
+      <label class="row"><span>作答秒數</span><input id="secA" type="number" min="3" max="60" style="width:80px"><span>搶答秒數</span><input id="secB" type="number" min="3" max="60" style="width:80px"></label>
+    </section>
+    <section>
+      <h2>手機搶答（可選）</h2>
+      <p id="netMsg">開房後，朋友用手機掃 QR Code 加入。不開房也能玩，用鍵盤數字鍵，或由主持人點玩家名字。</p>
+      <div class="row"><button id="room">開啟手機搶答房</button></div>
+      <div id="qr"></div><p id="link" style="overflow-wrap:anywhere"></p>
+    </section>
+  </div>
+</main>
+
+<main id="edit" class="view" hidden>
+  <div class="row"><button id="back">回首頁</button><input id="pTitle" aria-label="遊戲標題" class="grow" style="min-width:200px;font-weight:900">
+    <button id="exp">匯出題庫</button><button id="imp">匯入題庫</button><button id="demo">載入範例</button><button id="blank">清空</button><input type="file" id="impF" accept=".json" hidden></div>
+  <div class="row tabs" style="margin-top:14px"><button data-t="0">第一輪</button><button data-t="1">第二輪（雙倍）</button><button data-t="2">最終題</button>
+    <label class="row"><input type="checkbox" id="ddR">Daily Double 隨機藏（第一輪 1 題、第二輪 2 題）</label></div>
+  <div id="ebody" class="scroll"></div>
+  <p class="soft" style="margin-top:12px">修改會自動存在這個瀏覽器。換電腦或換網址時，請先匯出再匯入，影音檔會一起打包。沒寫題目的格子遊戲中不會出現。</p>
+</main>
+
+<main id="game" hidden>
+  <div class="row">
+    <b id="rname" class="grow"></b>
+    <button id="hostW">主持人視窗</button><button id="undo">復原</button><button id="nextR">下一輪</button><button id="mute">音效：開</button><button id="fs">全螢幕</button><button id="quit">離開</button>
+  </div>
+  <div id="stage"></div>
+  <div id="scores"></div>
+</main>
+
+<main id="phone" class="view" hidden>
+  <div><b id="phN"></b> <b id="phS"></b><p id="phMsg" class="soft">連線中…</p></div>
+  <form id="phF"><h1>加入遊戲</h1><input id="phName" maxlength="12" placeholder="你的名字" autocomplete="off" aria-label="你的名字"><button class="go">加入</button></form>
+  <button id="bz" hidden>等待</button>
+  <form id="phW" hidden><h2 id="phWt"></h2><input id="phV" aria-label="輸入" autocomplete="off"><button class="go">送出</button></form>
+</main>
+
+<dialog id="dlg"><form method="dialog">
+  <h2 id="dT"></h2>
+  <label>題目<textarea id="dQ" rows="3"></textarea></label>
+  <label>答案<input id="dA"></label>
+  <div class="two">
+    <label>影音<select id="dM"><option value="">沒有</option><option value="yt">YouTube</option><option value="video">影片</option><option value="audio">音檔</option><option value="image">圖片</option></select></label>
+    <label>畫面<select id="dC"><option value="show">直接顯示</option><option value="strip">只遮上方標題</option><option value="hide">擋住畫面（只聽聲音）</option></select></label>
+  </div>
+  <div id="dMx" style="display:grid;gap:12px">
+    <label>連結<input id="dU" placeholder="貼 YouTube 連結，或影音檔網址"></label>
+    <label id="dFl">或選電腦裡的檔案<input type="file" id="dF" accept="video/*,audio/*,image/*"></label><span id="dFn" class="soft"></span>
+    <div class="two" id="dSE"><label>從第幾秒開始<input id="dS" type="number" min="0" step="any"></label><label>到第幾秒停<input id="dE" type="number" min="0" step="any" placeholder="播到完"></label></div>
+    <button type="button" id="dP">試播</button><div id="prev" hidden></div>
+  </div>
+  <label class="ck" id="dDl"><input type="checkbox" id="dD">這題是 Daily Double</label>
+  <div class="row"><button class="go" value="ok">儲存</button><button value="no">取消</button></div>
+</form></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const money=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US');
+const show=v=>['home','edit','game','phone'].forEach(x=>$(x).hidden=x!==v);
+let tt; const toast=s=>{$('toast').textContent=s;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,3500)};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('jp_'+k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem('jp_'+k,JSON.stringify(v))}catch{toast('瀏覽器存不下，請匯出備份')}};
+const script=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{s.remove();no(Error('load'))};document.head.append(s)});
+
+/* ───────── 題庫 ───────── */
+const yt=(src,cover,start,end)=>({type:'yt',src,cover,start,end});
+const DEMO=[[
+['台灣走透透',['2004 年底啟用，曾經是世界最高樓的台北建築','台北 101'],['主峰海拔 3,952 公尺，是台灣最高的山','玉山'],['位在南投魚池鄉，名字同時有太陽和月亮的湖','日月潭'],['台灣最長的河流','濁水溪'],['以達悟族文化和拼板舟聞名的離島','蘭嶼']],
+['動物冷知識',['陸地上最高的動物','長頸鹿'],['目前已知體型最大的動物','藍鯨'],['唯一真正會飛的哺乳類','蝙蝠'],['有三顆心臟、藍色血液和八隻腕足的海洋生物','章魚'],['便便是方塊狀的澳洲有袋類','袋熊']],
+['看片聽歌',['這是 YouTube 史上第一支影片，拍攝地點在這種場所','動物園',yt('https://www.youtube.com/watch?v=jNQXAC9IVRw','strip')],['只聽聲音：唱這首歌的英國歌手','Rick Astley',yt('https://www.youtube.com/watch?v=dQw4w9WgXcQ','hide',0,20)],['歌曲〈Do-Re-Mi〉出自這部 1965 年的電影','《真善美》'],['貝多芬的「命運」是他的第幾號交響曲','第五號'],['寫出小提琴協奏曲《四季》的義大利作曲家','韋瓦第']],
+['抬頭看太空',['因為表面顏色而被稱為「紅色行星」','火星'],['太陽系最大的行星','木星'],['離太陽最近的行星','水星'],['1969 年第一個踏上月球的人','阿姆斯壯'],['大約每 76 年回來一次的著名彗星','哈雷彗星']],
+['吃的學問',['豆腐的主要原料','黃豆'],['珍珠奶茶裡的珍珠，傳統上用這種澱粉做成','樹薯粉（木薯粉）'],['壽司旁邊那一小團綠色嗆辣的東西','山葵'],['取自花朵柱頭，常被稱為世界最貴的香料','番紅花'],['用羊奶製作、在洞穴熟成的法國藍紋乳酪','洛克福（Roquefort）']],
+['成語缺一字',['一石二＿','鳥'],['畫蛇添＿','足'],['破釜沉＿','舟'],['罄竹難＿','書'],['沆瀣一＿','氣']]
+],[
+['世界地理',['面積最大的國家','俄羅斯'],['面積最小的國家','梵蒂岡'],['世界最大的熱沙漠','撒哈拉沙漠'],['澳洲的首都','坎培拉'],['橫跨歐亞兩洲的土耳其最大城市','伊斯坦堡']],
+['科學教室',['水的化學式','H₂O'],['人體最大的器官','皮膚'],['化學符號 Au 代表的元素','金'],['第一位得到兩次諾貝爾獎的人','居禮夫人'],['絕對零度大約是攝氏幾度','−273.15 度']],
+['歷史課',['1912 年首航就撞上冰山沉沒的郵輪','鐵達尼號'],['1989 年倒下，象徵冷戰走向結束的牆','柏林圍牆'],['兵馬俑所在的現代城市','西安'],['北宋時發明活字印刷術的人','畢昇'],['1215 年英格蘭約翰王被迫簽下的文件','大憲章']],
+['電影院',['千尋在湯屋工作的宮崎駿動畫','《神隱少女》'],['《臥虎藏龍》的導演','李安'],['第一部拿下奧斯卡最佳影片的韓國電影','《寄生上流》'],['喬治．盧卡斯執導、1977 年上映的太空電影','《星際大戰》'],['1994 年的監獄電影，主角叫安迪．杜佛蘭','《刺激 1995》']],
+['運動場',['籃球比賽中，一隊同時上場的人數','5 人'],['保齡球單局滿分','300 分'],['溫布頓網球賽使用的場地','草地'],['馬拉松全程的公里數','42.195 公里'],['網球術語中「零分」的英文說法','Love']],
+['跟數字有關',['唯一的偶數質數','2'],['一副撲克牌不含鬼牌的張數','52'],['西洋棋盤的格子數','64'],['標準鋼琴的琴鍵數','88'],['羅馬數字 M 代表的數','1000']]
+]];
+const demo=()=>({title:'Jeopardy 之夜',ddRandom:true,rounds:DEMO.map(r=>r.map(([name,...c])=>({name,clues:c.map(([q,a,m])=>({q,a,m}))}))),final:{cat:'語言文字',q:'聯合國六種官方語言中，唯一由右往左書寫的語言',a:'阿拉伯語'}});
+const blank=()=>({title:'我的 Jeopardy',ddRandom:true,rounds:[0,1].map(()=>Array.from({length:6},(_,i)=>({name:'類別 '+(i+1),clues:Array.from({length:5},()=>({q:'',a:''}))}))),final:{cat:'最終題類別',q:'',a:''}});
+let pack=load('pack')||demo(), cfg=load('cfg',{names:['玩家一','玩家二','玩家三'],a:5,b:5});
+const savePack=()=>save('pack',pack), saveCfg=()=>save('cfg',cfg);
+const val=(r,i)=>200*(i+1)*(r+1), filled=c=>!!(c.q||c.m);
+
+/* 影音檔放 IndexedDB；開不了就只留在記憶體 */
+const mem=new Map(); let dbp;
+const db=()=>dbp??=new Promise(ok=>{try{const r=indexedDB.open('jeopardy',1);r.onupgradeneeded=()=>r.result.createObjectStore('m');r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch{ok(null)}});
+async function putFile(id,blob){mem.set(id,blob);const d=await db();if(!d)return;await new Promise(ok=>{const t=d.transaction('m','readwrite');t.objectStore('m').put(blob,id);t.oncomplete=ok;t.onerror=t.onabort=()=>{toast('檔案太大，這次能玩，但重開後要重新選檔');ok()}})}
+async function getFile(id){if(mem.has(id))return mem.get(id);const d=await db();if(!d)return;return new Promise(ok=>{const q=d.transaction('m').objectStore('m').get(id);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok()})}
+
+/* ───────── 影音播放 ───────── */
+function ytInfo(u){
+  u=(u||'').trim(); if(/^[\w-]{11}$/.test(u))return{id:u};
+  try{const x=new URL(/^https?:/.test(u)?u:'https://'+u);if(!/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(x.hostname))return null;
+    const id=x.searchParams.get('v')||x.pathname.split('/').filter(s=>!/^(embed|shorts|live|v)$/.test(s)).find(Boolean);
+    if(!/^[\w-]{11}$/.test(id||''))return null;
+    const t=x.searchParams.get('t')||x.searchParams.get('start')||'';let s=0;
+    if(/^\d+s?$/.test(t))s=parseInt(t);else for(const[,n,k]of t.matchAll(/(\d+)([hms])/g))s+=n*{h:3600,m:60,s:1}[k];
+    return{id,start:s||undefined}}catch{return null}
+}
+let ytp; const ytApi=()=>ytp??=new Promise((ok,no)=>{if(window.YT?.Player)return ok();window.onYouTubeIframeAPIReady=ok;script('https://www.youtube.com/iframe_api').catch(e=>{ytp=null;no(e)});setTimeout(()=>{if(!window.YT?.Player){ytp=null;no(Error('timeout'))}},12000)});
+const YTERR={2:'影片連結不正確',5:'播放器出錯',100:'影片不存在或是私人影片',101:'影片擁有者不允許嵌入播放',150:'影片擁有者不允許嵌入播放',153:'這個頁面要放到網址上，YouTube 才肯播'};
+let M=null; // 目前的媒體 {play,pause,kill,playing,cover}
+function killMedia(){M?.kill();M=null}
+async function mountMedia(box,m){
+  killMedia();
+  box.innerHTML=`<div id="frame" class="${m.type==='audio'?'aud':''}"></div><div class="ctr"></div>`;
+  const fr=box.firstChild,bar=box.lastChild,add=(cls,html)=>{const e=document.createElement('div');e.className=cls;e.innerHTML=html||'';fr.append(e);return e};
+  const isImg=m.type==='image',S=+m.start||0,E=+m.end||0;
+  let el,p,url,dead=false,started=false;
+  const me=M={playing:()=>false,play(){},pause(){},kill(){dead=true;try{p?.destroy()}catch{}el?.pause?.();if(url)URL.revokeObjectURL(url)},cover(){}};
+  const err=(s,link)=>{if(!dead)add('err',`<b>${esc(s)}</b>${link?`<a target="_blank" href="${esc(link)}">到 YouTube 開啟</a>`:''}`)};
+  let cov;const setCover=c=>{cov?.remove();cov=null;if(m.type==='audio')c='hide';
+    if(c==='hide')cov=add('cover',m.type==='audio'||!isImg?'請聽聲音':'畫面已擋住');else if(c==='strip'&&!isImg)cov=add('strip');
+    const b=bar.querySelector('.cv');if(b)b.textContent=cov?'露出畫面':'擋住畫面'};
+  me.cover=setCover;
+  const btn=(t,f,c)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.className=c||'';b.onclick=()=>{f();b.blur()};bar.append(b);return b};
+  if(!isImg){
+    btn('播放／暫停',()=>me.playing()?me.pause():me.play());btn('從頭播',()=>me.play(true));
+    const v=document.createElement('input');v.type='range';v.max=100;v.value=cfg.vol??80;v.ariaLabel='音量';v.oninput=()=>{cfg.vol=+v.value;saveCfg();me.vol?.(+v.value)};bar.append(v);
+  }
+  if(m.type!=='audio')btn('',()=>setCover(cov?'show':'hide'),'cv');
+  setCover(m.cover||'show');
+  if(m.type==='yt'){
+    const i=ytInfo(m.src),link=i&&'https://www.youtube.com/watch?v='+i.id;
+    if(!i)return err('看不懂這個 YouTube 連結');
+    if(location.protocol==='file:')return err('直接點開檔案時 YouTube 會拒絕播放，請把這個 HTML 放到網址上',link);
+    const st=S||i.start||0;
+    try{await ytApi()}catch{return err('連不上 YouTube，請檢查網路',link)}
+    if(dead)return;
+    const h=document.createElement('div');fr.prepend(h);
+    // 透明罩子擋住滑鼠，避免焦點跑進 YouTube 害鍵盤搶答失效
+    h.after(Object.assign(document.createElement('div'),{className:'shield'}));
+    let ready=false,want=false;
+    me.playing=()=>ready&&[1,3].includes(p.getPlayerState?.());
+    me.play=re=>{want=true;if(!ready)return;if(re||!started||p.getPlayerState()===0){started=true;p.loadVideoById({videoId:i.id,startSeconds:st,...(E?{endSeconds:E}:{})})}else p.playVideo()};
+    me.pause=()=>{want=false;if(ready)p.pauseVideo()};
+    me.vol=v=>{if(ready)p.setVolume(v)};
+    p=new YT.Player(h,{width:'100%',height:'100%',videoId:i.id,playerVars:{controls:0,disablekb:1,rel:0,playsinline:1,iv_load_policy:3,start:Math.floor(st),origin:location.origin},
+      events:{onReady(){ready=true;p.setVolume(cfg.vol??80);if(want)me.play()},onError(e){err(YTERR[e.data]||'YouTube 播放失敗（'+e.data+'）',link)}}});
+    return;
+  }
+  let src=m.src;
+  if(m.file){const b=await getFile(m.file);if(dead)return;if(!b)return err('找不到檔案，請重新選檔');src=url=URL.createObjectURL(b)}
+  if(!src)return err('還沒有設定連結或檔案');
+  el=document.createElement(isImg?'img':m.type);el.onerror=()=>err('這個檔案播不出來，換 MP4、MP3 或 JPG 試試');
+  if(!isImg){el.preload='auto';el.playsInline=true;el.volume=(cfg.vol??80)/100;
+    el.onloadedmetadata=()=>{if(S)el.currentTime=S};
+    el.ontimeupdate=()=>{if(E&&el.currentTime>=E)el.pause()};
+    me.playing=()=>!el.paused&&!el.ended;me.vol=v=>el.volume=v/100;me.pause=()=>el.pause();
+    me.play=re=>{if(re||el.ended||(E&&el.currentTime>=E))el.currentTime=S;el.play().catch(()=>{})};}
+  el.src=src;fr.prepend(el);
+}
+
+/* ───────── 音效 ───────── */
+let ac;function beep(...ns){if(cfg.mute)return;try{ac??=new AudioContext();ac.resume();let t=ac.currentTime;for(const[f,d,ty]of ns){const o=ac.createOscillator(),g=ac.createGain();o.type=ty||'triangle';o.frequency.value=f;g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d);t+=d*.8}}catch{}}
+const SFX={buzz:()=>beep([660,.12,'square'],[880,.2,'square']),ok:()=>beep([523,.12],[659,.12],[784,.3]),no:()=>beep([160,.45,'sawtooth']),time:()=>beep([330,.2,'square'],[330,.2,'square'],[330,.3,'square']),dd:()=>beep([440,.1],[554,.1],[659,.1],[880,.1],[659,.1],[880,.4]),tick:()=>beep([900,.05])};
+
+/* ───────── 遊戲 ───────── */
+let G=null,C=null,hist=[],F=null; // G 進度、C 目前題目、F 最終題
+const P=i=>G.players[i], saveG=()=>{save('game',G);pushAll()};
+const snap=()=>{hist.push(JSON.stringify(G));if(hist.length>40)hist.shift()};
+function pickDD(r){
+  const all=[];pack.rounds[r].forEach((c,x)=>c.clues.forEach((q,y)=>{if(filled(q))all.push([x,y,q.dd])}));
+  if(!pack.ddRandom)return all.filter(a=>a[2]).map(a=>a[0]+'-'+a[1]);
+  const out=[],cats=new Set,w=y=>[0,2,5,8,6][y]; // 越高分越容易藏，且同一類別不重複
+  for(let k=0;k<=r;k++){const pool=all.filter(a=>!cats.has(a[0])&&w(a[1]));let s=pool.reduce((t,a)=>t+w(a[1]),0)*Math.random();const hit=pool.find(a=>(s-=w(a[1]))<0);if(hit){cats.add(hit[0]);out.push(hit[0]+'-'+hit[1])}}
+  return out;
+}
+function newGame(){
+  G={players:cfg.names.map((name,i)=>({name:name.trim()||'玩家'+(i+1),score:0,cid:cids[i]||null})),r:0,used:[],ctl:0,stage:'board'};
+  G.ctl=Math.floor(Math.random()*G.players.length);G.dd=pickDD(0);hist=[];C=F=null;show('game');board();toast(P(G.ctl).name+' 抽到先選題');
+}
+const left=()=>pack.rounds[G.r].flatMap((c,x)=>c.clues.map((q,y)=>filled(q)&&!G.used.includes(x+'-'+y)&&q)).filter(Boolean).length;
+function board(){
+  killMedia();C=null;stopT();G.stage='board';
+  const R=pack.rounds[G.r],n=left();
+  $('stage').innerHTML=`<div class="board" style="grid-template-columns:repeat(${R.length},minmax(0,1fr));grid-template-rows:1.1fr repeat(5,1fr)">${R.map(c=>`<div class="cat">${esc(c.name)}</div>`).join('')}${[0,1,2,3,4].map(y=>R.map((c,x)=>{const off=!filled(c.clues[y])||G.used.includes(x+'-'+y);return`<button data-x="${x}" data-y="${y}" ${off?'disabled':''} aria-label="${esc(c.name)} ${val(G.r,y)}">${off?'':'$'+val(G.r,y)}</button>`}).join('')).join('')}</div>`;
+  $('stage').onclick=e=>{const b=e.target.closest('button[data-x]');if(b&&!C)openClue(+b.dataset.x,+b.dataset.y)};
+  if(!n){$('stage').onclick=null;$('stage').innerHTML=`<div class="panel"><p class="big">${G.r?'第二輪結束':'第一輪結束'}</p><button class="go">${G.r?'進入最終題':'進入第二輪'}</button></div>`;$('stage').querySelector('button').onclick=()=>act('next')}
+  ui();saveG();
+}
+function ui(){
+  $('rname').textContent=G.stage==='final'?'最終題':(G.r?'第二輪・雙倍分數':'第一輪')+(C?'':'　輪到 '+P(G.ctl).name+' 選題');
+  $('nextR').textContent=G.r?'進最終題':'下一輪';$('nextR').disabled=!!C||G.stage==='final';$('undo').disabled=!hist.length||!!C&&C.ph!=='done';
+  $('mute').textContent='音效：'+(cfg.mute?'關':'開');
+  $('scores').innerHTML=G.players.map((p,i)=>`<button data-i="${i}" class="${p.score<0?'neg ':''}${i===G.ctl&&G.stage==='board'?'ctl ':''}${C?.who===i?'hit ':''}${C&&C.out.includes(i)?'out':''}">${i+1}. ${esc(p.name)}<b>${money(p.score)}</b></button>`).join('');
+  hostUI();
+}
+/* C.ph：wager 下注、read 唸題、open 開放搶答、buzz 作答中、done 公布 */
+function openClue(x,y){
+  snap();const q=pack.rounds[G.r][x].clues[y],k=x+'-'+y;
+  C={q,k,cat:pack.rounds[G.r][x].name,v:val(G.r,y),out:[],who:null,ph:'read',dd:G.dd.includes(k),n:0};
+  if(C.dd){C.ph='wager';SFX.dd();const top=Math.max(P(G.ctl).score,1000*(G.r+1));C.max=top;
+    $('stage').innerHTML=`<form class="panel"><p class="big">Daily Double</p><p>${esc(P(G.ctl).name)} 獨自作答，請下注 $5 到 ${money(top)}</p><div class="row"><input id="wg" type="number" min="5" max="${top}" required style="width:180px"><button class="go">確定</button></div></form>`;
+    $('stage').onclick=null;$('stage').firstChild.onsubmit=e=>{e.preventDefault();C.v=Math.min(top,Math.max(5,Math.round(+$('wg').value)));C.who=G.ctl;C.ph='read';clueView()};$('wg').focus();ui();pushAll()}
+  else clueView();
+}
+function clueView(){
+  $('stage').onclick=null;const q=C.q,m=q.m?.type&&q.m;
+  $('stage').innerHTML=`<div id="clue" class="${m?'hasm':''}"><div class="row"><b class="grow">${esc(C.cat)}</b><b style="font:24px var(--num)">${C.fin?'':money(C.v)}</b></div><div id="mid"><p class="q">${esc(q.q)}</p>${m?'<div id="media"></div>':''}</div><div id="ans"></div><div><div class="timer"><i></i></div><div class="ctr" id="btns" style="margin-top:10px"></div></div></div>`;
+  if(m)mountMedia($('media'),m);
+  clueUI();
+}
+const BT={open:['開放搶答（空白鍵）','go'],timer:['唸完了，開始計時','go'],ok:['答對（O）','go'],no:['答錯（X）','no'],skip:['沒人答，公布答案',''],back:['回到題板（空白鍵）','go'],fstart:['開始 30 秒','go'],fjudge:['進入公布','go']};
+function acts(){if(!C)return[];if(C.fin)return C.ph==='read'?['fstart']:C.ph==='open'?['fjudge']:[];return{wager:[],read:C.dd?['timer']:['open','skip'],open:['skip'],buzz:['ok','no'],done:['back']}[C.ph]}
+function clueUI(){
+  $('btns').innerHTML=acts().map(a=>`<button data-a="${a}" class="${BT[a][1]}">${BT[a][0]}</button>`).join('')+(C.ph==='open'&&!C.fin?'<b>搶答開放中</b>':C.ph==='buzz'?`<b>${esc(P(C.who).name)} 作答</b>`:'');
+  $('btns').onclick=e=>{const a=e.target.dataset.a;if(a)act(a)};
+  $('ans').textContent=C.ph==='done'?C.q.a:'';ui();pushAll();
+}
+let raf,T=null;
+function startT(sec,hot,end){stopT();T={t:sec*1000,sec:sec*1000,last:performance.now(),end};document.querySelector('.timer')?.classList.toggle('hot',!!hot);
+  const f=()=>{if(!T)return;const n=performance.now(),d=n-T.last;T.last=n;if(!(C?.ph==='open'&&!C.fin&&M?.playing()))T.t-=d; // 影音播放中不倒數
+    const i=document.querySelector('.timer i');if(i)i.style.width=Math.max(0,T.t/T.sec*100)+'%';if(T.t<=0){const e=T.end;stopT();e()}};raf=setInterval(f,40)}
+function stopT(){clearInterval(raf);T=null;const i=document.querySelector('.timer i');if(i)i.style.width=0}
+let openAt=0,cand=null;const lock={};
+function openBuzz(){C.ph='open';C.who=null;C.n=++G.seq||(G.seq=1);cand=null;openAt=performance.now();clueUI();startT(cfg.b,false,()=>{SFX.time();finish()})}
+/* 搶答統一入口：鍵盤、滑鼠、手機都走這裡。rt = 從開放到按下的毫秒 */
+function buzz(i,rt,net){
+  if(!C||C.fin||C.dd||!P(i)||C.out.includes(i))return;
+  if(C.ph==='read'){lock[i]=performance.now()+250;return} // 偷跑鎖 0.25 秒
+  if(C.ph!=='open')return;
+  if(!net){if(performance.now()<(lock[i]||0))return;rt=performance.now()-openAt}
+  if(cand){if(!cand.some(c=>c.i===i))cand.push({i,rt});return}
+  cand=[{i,rt}];const n=C.n,win=()=>{if(!C||C.n!==n||C.ph!=='open')return;const b=cand.sort((a,b)=>a.rt-b.rt)[0];cand=null;C.who=b.i;C.ph='buzz';M?.pause();SFX.buzz();clueUI();startT(cfg.a,true,()=>SFX.time())};
+  conns.size?setTimeout(win,200):win(); // 有手機時等 0.2 秒，讓網路慢的人也能比到反應時間
+}
+function finish(){stopT();C.ph='done';C.who=null;M?.pause();M?.cover('show');if(!G.used.includes(C.k))G.used.push(C.k);clueUI();saveG()}
+function act(a){
+  if(a==='next'){if(C)return;snap();if(G.r===0){G.r=1;G.used=[];G.dd=pickDD(1);G.ctl=G.players.reduce((m,p,i)=>p.score<P(m).score?i:m,0);board();if(!left())return;toast('分數最低的 '+P(G.ctl).name+' 先選')}else finalStart();return}
+  if(!C||!acts().includes(a))return;
+  if(a==='open')openBuzz();
+  if(a==='timer'){C.ph='buzz';M?.pause();clueUI();startT(cfg.a,true,()=>SFX.time())}
+  if(a==='skip')finish();
+  if(a==='back')board();
+  if(a==='ok'){P(C.who).score+=C.v;G.ctl=C.who;SFX.ok();finish()}
+  if(a==='no'){P(C.who).score-=C.v;SFX.no();stopT();C.out.push(C.who);if(C.dd||C.out.length>=G.players.length)finish();else openBuzz()}
+  if(a==='fstart'){C.ph='open';clueUI();let k=30;const it=setInterval(()=>{if(C?.ph!=='open'||!C.fin)return clearInterval(it);if(--k<=5&&k>0)SFX.tick()},1000);startT(30,true,()=>{SFX.time();act('fjudge')})}
+  if(a==='fjudge'){stopT();M?.pause();C.ph='done';F.ph='judge';F.i=0;F.list.sort((x,y)=>P(x.p).score-P(y.p).score);pushAll();clearTimeout(F.t);F.t=setTimeout(judge,600)}
+}
+/* 最終題 */
+function finalStart(){
+  G.stage='final';killMedia();const list=G.players.map((p,i)=>({p:i,w:null,a:''})).filter(x=>P(x.p).score>0);
+  if(!list.length||!filled(pack.final))return ending();
+  F={ph:'wager',list,i:0};
+  $('stage').onclick=null;$('stage').innerHTML=`<form class="panel"><p>最終題類別</p><p class="big">${esc(pack.final.cat)}</p><p>分數大於 0 的人可以參加。每人暗中下注 $0 到自己的總分${conns.size?'，手機玩家在手機上輸入':''}。</p><div id="wl" style="display:grid;gap:8px">${list.map((x,k)=>`<label class="row"><span style="width:9em;text-align:right">${esc(P(x.p).name)}</span><input class="secret" id="fw${k}" inputmode="numeric" autocomplete="off" style="width:150px"><span id="fs${k}"></span></label>`).join('')}</div><button class="go">下注完成，看題目</button></form>`;
+  $('stage').firstChild.onsubmit=e=>{e.preventDefault();for(const[k,x]of list.entries()){const v=$('fw'+k).value.trim();if(v!==''){if(!/^\d+$/.test(v))return toast(P(x.p).name+' 的下注要填數字');x.w=Math.min(P(x.p).score,+v)}if(x.w===null)return toast('還在等 '+P(x.p).name+' 下注')}
+    F.ph='answer';C={q:pack.final,cat:pack.final.cat,v:0,out:[],who:null,ph:'read',fin:true};clueView()};
+  ui();saveG();
+}
+function judge(){
+  const x=F.list[F.i];if(!x)return ending();
+  if(F.i===0){killMedia();snap()}
+  $('stage').innerHTML=`<div class="panel"><p style="max-width:40em">${esc(pack.final.q)}</p><p class="big">${esc(P(x.p).name)}</p>${x.a?`<p class="big" style="font-size:36px">「${esc(x.a)}」</p>`:'<p>請說出或亮出你的答案</p>'}<p id="fr"></p><div class="ctr"><button class="go">答對</button><button class="no">答錯</button></div></div>`;
+  const[ok,no]=$('stage').querySelectorAll('button'),go=s=>{P(x.p).score+=s*x.w;s>0?SFX.ok():SFX.no();ok.parentNode.innerHTML='<button class="go">下一位</button>';$('fr').innerHTML=`<b class="big">${s>0?'+':'-'}${money(x.w)}</b>`;$('stage').querySelector('button').onclick=()=>{F.i++;judge()};ui();save('game',G);pushAll()};
+  ok.onclick=()=>go(1);no.onclick=()=>go(-1);ui();
+}
+function ending(){
+  killMedia();stopT();C=null;G.stage='final';G.over=true;const s=G.players.slice().sort((a,b)=>b.score-a.score||(b.tb||0)-(a.tb||0)),tie=s.filter(p=>p.score===s[0].score&&!s[0].tb);
+  $('stage').onclick=null;$('stage').innerHTML=`<div class="panel"><p class="soft">最終題答案：${esc(pack.final.a)}</p><p class="big">${tie.length>1?'平手！':esc(s[0].name)+' 獲勝'}</p><div class="rank">${s.map((p,i)=>`<span>${i+1}</span><span>${esc(p.name)}</span><b>${money(p.score)}</b>`).join('')}</div>${tie.length>1?`<p>加賽一題，先答對的人獲勝。點選贏家：</p><div class="ctr">${tie.map(p=>`<button data-w="${G.players.indexOf(p)}">${esc(p.name)}</button>`).join('')}</div>`:''}</div>`;
+  $('stage').querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{P(+b.dataset.w).tb=1;ending()});ui();saveG();
+}
+function resume(){G=load('game');if(!G)return;C=F=null;hist=[];G.players.forEach((p,i)=>cids[i]=p.cid);show('game');G.stage==='final'?(G.over?ending():finalStart()):board()}
+
+/* 主持人視窗：同一台電腦的第二個視窗，只有主持人看 */
+let HW=null;
+$('hostW').onclick=()=>{HW=window.open('','jpHost','width=460,height=640');if(!HW)return toast('瀏覽器擋住了彈出視窗，請允許');
+  HW.document.title='主持人視窗';HW.document.body.style.cssText='font:18px/1.5 sans-serif;margin:20px;background:#fff;color:#111';HW.document.onkeydown=key;HW.document.body.onclick=e=>{const a=e.target.dataset?.a;if(a)act(a)};hostUI()};
+function hostUI(){
+  if(!HW||HW.closed||!G)return;const b='font:700 18px sans-serif;padding:14px 18px;margin:0 8px 8px 0;cursor:pointer';
+  HW.document.body.innerHTML=(C?`<p>${esc(C.cat)}・${C.fin?'最終題':money(C.v)}</p><h2>${C.ph==='wager'?'等待下注':esc(C.q.q)}</h2><h1 style="color:#a3122a">${C.ph==='wager'?'':esc(C.q.a)}</h1><p>${C.ph==='buzz'?esc(P(C.who).name)+' 作答中':C.ph==='open'?'等待搶答':''}</p>${acts().map(a=>`<button data-a="${a}" style="${b}">${BT[a][0]}</button>`).join('')}`
+   :`<h2>${G.stage==='final'?'最終題答案：'+esc(pack.final.a):'等待 '+esc(P(G.ctl).name)+' 選題'}</h2><p>題目打開後，答案會出現在這裡。請把這個視窗留在自己的螢幕，不要投影出去。</p>`)
+   +G.players.map(p=>`<p style="margin:4px 0">${esc(p.name)}　${money(p.score)}</p>`).join('');
+}
+
+/* 鍵盤 */
+function key(e){
+  if(!G||$('game').hidden||e.repeat||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  const k=e.key.toLowerCase();
+  if(/^[1-8]$/.test(k))buzz(+k-1);
+  else if(k===' '&&C){e.preventDefault();const a=acts()[0];if(['open','timer','back','fstart'].includes(a))act(a)}
+  else if(k==='o')act('ok');else if(k==='x')act('no');
+}
+addEventListener('keydown',key);
+$('scores').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;
+  if(C&&!C.fin&&C.ph==='open')return buzz(i);
+  if(C&&C.ph!=='done')return;
+  const v=prompt('修改 '+P(i).name+' 的分數',P(i).score);if(v!==null&&/^-?\d+$/.test(v.trim())){snap();P(i).score=+v;ui();saveG();if(G.over)ending()}};
+$('undo').onclick=()=>{if(!hist.length)return;clearTimeout(F?.t);killMedia();stopT();C=F=null;const seq=G.seq;G=JSON.parse(hist.pop());G.seq=seq;G.stage==='final'?(G.over?ending():finalStart()):board();toast('已復原')};
+$('nextR').onclick=()=>{if(!left()||confirm('還有題目沒選，要直接進下一輪嗎？'))act('next')};
+$('mute').onclick=()=>{cfg.mute=!cfg.mute;saveCfg();ui()};
+$('fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
+$('quit').onclick=()=>{if(C&&C.ph!=='done'&&!confirm('這題還沒結束，要離開嗎？'))return;clearTimeout(F?.t);killMedia();stopT();C=F=null;G=null;home();pushAll()};
+document.querySelector('#game').addEventListener('click',e=>{if(e.target.tagName==='BUTTON')e.target.blur()}); // 免得空白鍵重按到剛點過的按鈕
+
+/* ───────── 首頁 ───────── */
+let cids=[];
+function home(){show('home');$('hTitle').textContent=document.title=pack.title;$('secA').value=cfg.a;$('secB').value=cfg.b;$('resume').hidden=!load('game');plist()}
+function plist(){$('players').innerHTML=cfg.names.map((n,i)=>`<div class="pl"><b>${i+1}</b><input maxlength="12" value="${esc(n)}" data-i="${i}" aria-label="玩家 ${i+1}"><button data-d="${i}" aria-label="移除">×</button></div>`).join('');$('addP').disabled=cfg.names.length>=8;$('start').disabled=!cfg.names.length}
+$('players').oninput=e=>{cfg.names[e.target.dataset.i]=e.target.value;saveCfg()};
+$('players').onclick=e=>{const d=e.target.dataset.d;if(d!==undefined){cfg.names.splice(d,1);const c=cids.splice(d,1)[0];if(c)for(const[k,x]of conns)if(x.cid===c){k.send({t:'bye'});setTimeout(()=>k.close(),200)}saveCfg();plist()}};
+$('addP').onclick=()=>{cfg.names.push('玩家'+(cfg.names.length+1));saveCfg();plist()};
+for(const[i,k]of[['secA','a'],['secB','b']])$(i).onchange=e=>{cfg[k]=Math.min(60,Math.max(3,+e.target.value||5));e.target.value=cfg[k];saveCfg()};
+$('start').onclick=()=>{if(!pack.rounds.flat().some(c=>c.clues.some(filled)))return toast('題庫是空的，先去編輯題目');if(load('game')&&!load('game').over&&!confirm('上次的遊戲還沒結束，要重新開始嗎？'))return;newGame()};
+$('resume').onclick=resume;$('toEdit').onclick=()=>{show('edit');edit()};
+
+/* ───────── 編輯器 ───────── */
+let tab=0,cur;
+const TY={yt:'YouTube',video:'影片',audio:'音檔',image:'圖片'},tag=m=>m?.type?`<span class="tag">${TY[m.type]}${m.cover==='hide'&&m.type!=='audio'?'・擋畫面':''}</span>`:'';
+function edit(){
+  $('pTitle').value=pack.title;$('ddR').checked=pack.ddRandom;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t==tab));
+  if(tab===2){const f=pack.final;$('ebody').innerHTML=`<div style="display:grid;gap:12px;max-width:700px;margin-top:16px"><label>類別（下注前會先公布）<input id="fcat" value="${esc(f.cat)}"></label><button data-f="1" style="text-align:left">${tag(f.m)} ${esc(f.q)||'點這裡寫最終題'}<br><span class="soft">${esc(f.a)}</span></button></div>`;return}
+  const R=pack.rounds[tab];
+  $('ebody').innerHTML=`<div class="board">${R.map((c,x)=>`<input data-c="${x}" value="${esc(c.name)}" aria-label="類別 ${x+1}" style="font-weight:900;text-align:center">`).join('')}${[0,1,2,3,4].map(y=>R.map((c,x)=>{const q=c.clues[y];return`<button data-x="${x}" data-y="${y}" class="${filled(q)?'':'void'}"><span><b>$${val(tab,y)}</b> ${tag(q.m)} ${q.dd&&!pack.ddRandom?'<span class="tag">DD</span>':''}</span><span>${filled(q)?esc(q.q.slice(0,34)):'空白'}</span></button>`}).join('')).join('')}</div>`;
+}
+document.querySelector('.tabs').onclick=e=>{if(e.target.dataset.t){tab=+e.target.dataset.t;edit()}};
+$('ddR').onchange=e=>{pack.ddRandom=e.target.checked;savePack();edit()};
+$('pTitle').oninput=e=>{pack.title=e.target.value;savePack()};
+$('ebody').oninput=e=>{if(e.target.id==='fcat')pack.final.cat=e.target.value;else if(e.target.dataset.c)pack.rounds[tab][e.target.dataset.c].name=e.target.value;savePack()};
+$('ebody').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  const fin=!!b.dataset.f,q=fin?pack.final:pack.rounds[tab][b.dataset.x].clues[b.dataset.y],m=q.m||{};cur={q,file:m.file,fname:m.fname};
+  $('dT').textContent=fin?'最終題':pack.rounds[tab][b.dataset.x].name+' $'+val(tab,+b.dataset.y);
+  $('dQ').value=q.q;$('dA').value=q.a;$('dM').value=m.type||'';$('dC').value=m.cover||'show';$('dU').value=m.src||'';$('dF').value='';$('dS').value=m.start||'';$('dE').value=m.end||'';$('dD').checked=!!q.dd;$('dDl').hidden=fin||pack.ddRandom;$('prev').hidden=true;dl();$('dlg').returnValue='no';$('dlg').showModal()};
+const dl=()=>{const t=$('dM').value;$('dSE').hidden=!t||t==='image';$('dP').hidden=!t;$('dFl').hidden=t==='yt';$('dC').disabled=!t||t==='audio';$('dC').children[1].hidden=t!=='yt';if(t!=='yt'&&$('dC').value==='strip')$('dC').value='show';$('dFn').textContent=cur.file&&t!=='yt'?'已選：'+cur.fname:''};
+$('dM').onchange=dl;
+$('dU').oninput=()=>{const u=$('dU').value,i=ytInfo(u);if(i&&u.length>11){$('dM').value='yt';if(i.start&&!$('dS').value)$('dS').value=i.start}else if(/\.(mp3|wav|ogg|m4a)(\?|$)/i.test(u))$('dM').value='audio';else if(/\.(mp4|webm|mov)(\?|$)/i.test(u))$('dM').value='video';if(u)cur.file=null;dl()};
+$('dF').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=f.type.split('/')[0];if(TY[t])$('dM').value=t;cur.file='f'+Date.now()+Math.random().toString(36).slice(2,7);cur.fname=f.name;$('dU').value='';dl();cur.wait=putFile(cur.file,f);await cur.wait};
+const dMedia=()=>{const t=$('dM').value;if(!t)return;const yt=t==='yt';return{type:t,cover:$('dC').value,src:$('dU').value.trim(),...(cur.file&&!yt?{file:cur.file,fname:cur.fname}:{}),start:+$('dS').value||undefined,end:+$('dE').value||undefined}};
+$('dP').onclick=async()=>{$('prev').hidden=false;await cur.wait;mountMedia($('prev'),dMedia())};
+$('dlg').onclose=()=>{killMedia();$('prev').innerHTML='';if($('dlg').returnValue==='ok'){Object.assign(cur.q,{q:$('dQ').value.trim(),a:$('dA').value.trim(),m:dMedia(),dd:$('dD').checked||undefined});savePack();edit()}};
+$('back').onclick=home;
+$('demo').onclick=()=>{if(confirm('會蓋掉目前的題庫，確定嗎？')){pack=demo();savePack();edit()}};
+$('blank').onclick=()=>{if(confirm('會清空目前的題庫，確定嗎？')){pack=blank();savePack();edit()}};
+const clues=p=>[...p.rounds.flat().flatMap(c=>c.clues),p.final];
+$('exp').onclick=async()=>{toast('打包中…');const files={};for(const c of clues(pack))if(c.m?.file){const b=await getFile(c.m.file);if(b)files[c.m.file]=await new Promise(ok=>{const r=new FileReader;r.onload=()=>ok(r.result);r.onerror=()=>ok(null);r.readAsDataURL(b)})}
+  // 分段組成 Blob，避免大檔超過字串上限
+  const parts=['{"pack":',JSON.stringify(pack),',"files":{'];Object.entries(files).forEach(([k,v],i)=>v&&parts.push((i?',':'')+JSON.stringify(k)+':"',v,'"'));parts.push('}}');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(parts,{type:'application/json'}));a.download=(pack.title.replace(/[^\p{L}\d ._-]/gu,'')||'jeopardy')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
+$('imp').onclick=()=>$('impF').click();
+$('impF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text()),p=d.pack;
+    if(!p?.final||p.rounds?.length!==2||!p.rounds.every(r=>Array.isArray(r)&&r.length&&r.every(c=>c.clues?.length===5)))throw 0;
+    for(const[k,v]of Object.entries(d.files||{})){const[h,b]=v.split(',');const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);await putFile(k,new Blob([u],{type:h.slice(5).split(';')[0]}))}
+    for(const c of clues(p)){c.q=String(c.q??'');c.a=String(c.a??'');if(c.m&&!TY[c.m.type])delete c.m}
+    pack=p;savePack();edit();toast('匯入完成')}catch{toast('這個檔案不是可用的題庫')}};
+
+/* ───────── 手機搶答（PeerJS / WebRTC）─────────
+   主持人頁面當中心，手機各自連進來。PeerJS 公用伺服器只負責牽線。
+   想用自己的 PeerServer：網址加 ?peer=主機:埠 */
+const conns=new Map,PRE='jpdy-room-';
+const own=new URLSearchParams(location.search).get('peer'),popt=own?{host:own.split(':')[0],port:+own.split(':')[1]||443,path:'/',secure:!/^(localhost|127\.|192\.168\.|10\.)/.test(own)}:{};
+const peerLib=()=>window.Peer?Promise.resolve():script('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js');
+let peer=null;
+$('room').onclick=async()=>{
+  if(location.protocol==='file:')return $('netMsg').textContent='手機打不開你電腦裡的檔案。請先把這個 HTML 放到網址上（例如 GitHub Pages 或 Netlify Drop），再從那個網址開房。';
+  if(peer)return;$('room').disabled=true;$('netMsg').textContent='開房中…';
+  const fail=s=>{$('netMsg').textContent=s;$('room').disabled=false;try{peer?.destroy()}catch{}peer=null};
+  try{await peerLib()}catch{return fail('載不到連線程式，請檢查網路後再試。')}
+  const code=load('code')||Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b%31]).join('');save('code',code);
+  peer=new Peer(PRE+code,popt);
+  peer.on('open',async()=>{const u=location.href.split('#')[0]+'#join='+code;$('netMsg').textContent=/^(localhost|127\.)/.test(location.hostname)?'房間開好了，但這是只有本機能開的 localhost 網址，手機要用電腦的區域網路 IP 或公開網址。':'房間開好了，手機掃這個加入：';$('link').innerHTML=`<a href="${esc(u)}" target="_blank">${esc(u)}</a>`;
+    try{if(!window.qrcode)await script('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');const q=qrcode(0,'M');q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:5,margin:3})}catch{}});
+  peer.on('disconnected',()=>setTimeout(()=>peer&&!peer.destroyed&&peer.reconnect(),2000));
+  peer.on('error',e=>{if(e.type==='unavailable-id'){save('code',null);fail('房號被佔用了，請再按一次。')}else if(['network','server-error','socket-error'].includes(e.type)&&!conns.size)fail('連不上配對伺服器，請稍後再試，或先用鍵盤搶答。')});
+  peer.on('connection',c=>{c.on('data',d=>onPhone(c,d));const bye=()=>{if(conns.delete(c)&&G)toast('有手機斷線了')};c.on('close',bye);c.on('error',bye)});
+};
+function onPhone(c,d){
+  if(!d||typeof d!=='object')return;
+  if(d.t==='hi'){
+    const cid=String(d.cid).slice(0,40),name=String(d.name).trim().slice(0,12)||'無名氏';let i=cids.indexOf(cid);
+    if(i<0){const list=G?G.players.map(p=>p.name):cfg.names;i=list.findIndex((n,k)=>n===name&&!cids[k]); // 同名且還沒人認領就坐進去
+      if(i<0&&!G){i=cfg.names.findIndex((n,k)=>!cids[k]&&/^玩家[一二三\d]$/.test(n));if(i<0&&cfg.names.length<8)i=cfg.names.length;if(i>=0){cfg.names[i]=name;saveCfg()}}
+      if(i<0)return c.send({t:'full',msg:G?'遊戲已開始，請用計分板上的名字加入':'人數已滿（最多 8 人）'});
+      cids[i]=cid;if(G){P(i).cid=cid;save('game',G)}plist()}
+    for(const[k,x]of conns)if(x.cid===cid&&k!==c){conns.delete(k);k.close()}
+    conns.set(c,{cid});push(c);return}
+  const x=conns.get(c);if(!x)return;const i=cids.indexOf(x.cid);if(i<0||!G)return;
+  if(d.t==='buzz'&&C&&d.n===C.n&&Number.isFinite(d.rt))buzz(i,Math.max(0,d.rt),true);
+  const k=F?.list.findIndex(y=>y.p===i)??-1,f=F?.list[k];
+  if(d.t==='fw'&&F?.ph==='wager'&&f&&Number.isFinite(d.v)){f.w=Math.min(P(i).score,Math.max(0,Math.round(d.v)));$('fw'+k).value='';$('fw'+k).placeholder='已下注';push(c)}
+  if(d.t==='fa'&&F?.ph==='answer'&&f&&C?.ph==='open'){f.a=String(d.v).slice(0,60);push(c)}
+}
+function push(c){const x=conns.get(c);if(!x)return;const i=cids.indexOf(x.cid);if(i<0)return;const p=G?P(i):null,f=F?.list.find(y=>y.p===i);
+  c.send({t:'st',name:p?p.name:cfg.names[i],score:p?money(p.score):'',n:C?.n||0,
+    ph:!G?'lobby':C&&!C.fin?(C.dd?(C.who===i||C.ph==='wager'&&G.ctl===i?'you':'wait'):C.ph==='open'?(C.out.includes(i)?'out':'open'):C.ph==='buzz'?(C.who===i?'you':'late'):C.ph==='read'?'read':'wait'):F&&f?(F.ph==='wager'?(f.w===null?'fw':'sent'):F.ph==='answer'&&C?.ph==='open'?(f.a?'sent':'fa'):'wait'):'wait',max:p?.score||0,who:C?.who!=null&&P(C.who)?P(C.who).name:''})}
+const pushAll=()=>{for(const c of conns.keys())try{push(c)}catch{}};
+
+/* 手機端 */
+function phone(code){
+  show('phone');document.title='搶答器';let cid=load('cid');if(!cid){cid=crypto.getRandomValues(new Uint32Array(3)).join('-');save('cid',cid)}
+  let me,c,st={},at=0,lk=0,done=false,joined=false,stop=false,rt;const msg=s=>$('phMsg').textContent=s;$('phName').value=load('nick','');
+  const TXT={lobby:'等待開始',wait:'等待下一題',read:'準備…',open:'搶！',you:'換你回答',late:'被搶走了',out:'這題已答錯'};
+  const draw=()=>{$('phN').textContent=st.name||'';$('phS').textContent=st.score||'';const f=['fw','fa'].includes(st.ph);$('phF').hidden=joined;$('phW').hidden=!joined||!f;$('bz').hidden=!joined||f;
+    const locked=st.ph==='open'&&performance.now()<lk;$('bz').className=locked?'lock':st.ph==='open'&&!done?'open':st.ph==='you'?'won':'';$('bz').textContent=locked?'太早按了':done&&st.ph==='open'?'已按下':st.ph==='sent'?'已送出':TXT[st.ph]||'等待';
+    if(f){$('phWt').textContent=st.ph==='fw'?`最終題下注，0 到 ${st.max}`:'寫下你的答案';$('phV').inputMode=st.ph==='fw'?'numeric':'text'}};
+  const hi=()=>{if(c?.open&&$('phName').value.trim()&&load('want'))c.send({t:'hi',cid,name:$('phName').value.trim()})};
+  const again=()=>{if(stop)return;msg('連線中斷，重新連線…');clearTimeout(rt);rt=setTimeout(link,1500)};
+  const link=()=>{if(stop||c?.open)return;if(!me||me.destroyed){me=new Peer(popt);me.on('open',dial);me.on('error',e=>{if(e.type==='peer-unavailable')msg('找不到房間，請主持人確認房間開著');again()});return}if(me.disconnected)me.reconnect();dial()};
+  const dial=()=>{if(stop||c?.open)return;const k=c=me.connect(PRE+code,{reliable:true});const to=setTimeout(()=>{if(!k.open){k.close();msg('連不上，試試換成同一個 Wi-Fi 或改用行動網路');clearTimeout(rt);rt=setTimeout(link,2500)}},9000);
+    k.on('open',()=>{clearTimeout(to);msg('已連線');hi()});k.on('close',()=>{if(k===c)again()});
+    k.on('data',d=>{if(d.t==='full'){save('want',false);joined=false;msg(d.msg);return draw()}if(d.t==='bye'){save('want',false);stop=true;joined=false;msg('主持人把你移出了，重新整理可再加入');return draw()}
+      joined=true;msg('已連線');if(d.ph==='open'&&(d.n!==st.n||st.ph!=='open')){at=performance.now();done=false;navigator.vibrate?.(30);if(lk>at)setTimeout(draw,lk-at+5)}if(d.ph!==st.ph)$('phV').value='';st=d;draw()})};
+  $('phF').onsubmit=e=>{e.preventDefault();const n=$('phName').value.trim();if(!n)return;save('nick',n);save('want',true);c?.open?hi():msg('連線中，連上後會自動加入');navigator.wakeLock?.request('screen').catch(()=>{})};
+  $('phW').onsubmit=e=>{e.preventDefault();const v=$('phV').value.trim();if(!v)return;if(st.ph==='fw'&&!/^\d+$/.test(v))return msg('請輸入數字');c?.open&&c.send({t:st.ph,v:st.ph==='fw'?+v:v})};
+  $('bz').onpointerdown=e=>{e.preventDefault();const n=performance.now();if(st.ph==='read'){lk=n+250;return}if(st.ph!=='open'||done||n<lk||!c?.open)return;done=true;c.send({t:'buzz',n:st.n,rt:n-at});navigator.vibrate?.(60);draw()};
+  $('bz').onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat)$('bz').onpointerdown(e)};
+  addEventListener('visibilitychange',()=>{if(!document.hidden){link();if(joined)navigator.wakeLock?.request('screen').catch(()=>{})}});
+  draw();peerLib().then(link).catch(()=>msg('載不到連線程式，請檢查網路後重新整理'));
+}
+const j=location.hash.match(/^#join=([A-Z0-9]{4,8})$/);
+j?phone(j[1]):home();
+addEventListener('hashchange',()=>location.reload());
+}
+</script>
+</body>
+</html>
