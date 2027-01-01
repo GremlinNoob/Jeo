@@ -43,7 +43,7 @@ a{color:var(--hot)}
 #game{display:grid;grid-template-rows:auto 1fr auto;height:100dvh;gap:10px;padding:10px}
 #stage{position:relative;min-height:0;display:grid}
 #stage .board{height:100%}
-#scores{display:flex;gap:8px}
+#scores{display:flex;gap:8px}#scores.many{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}#scores.many button{padding:3px 6px;min-height:0;font-size:14px;white-space:nowrap;border-width:3px}#scores.many b{font-size:clamp(16px,1.8vw,26px)}
 #scores button{flex:1;padding:8px;line-height:1.2;border:4px solid transparent;overflow:hidden}
 #scores b{display:block;font:clamp(18px,2.6vw,36px)/1.1 var(--num)}
 #scores .neg b{color:var(--bad)}
@@ -69,7 +69,7 @@ a{color:var(--hot)}
 .timer.hot i{background:var(--hot)}
 .ctr{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
 .big{font-size:clamp(28px,5vw,72px);font-weight:900;line-height:1.15;text-align:center}
-.panel{background:var(--tile);display:grid;place-content:center;gap:20px;padding:20px;overflow:auto;justify-items:center;text-align:center}
+.panel{background:var(--tile);display:grid;place-content:safe center;min-height:0;gap:20px;padding:20px;overflow:auto;justify-items:center;text-align:center}
 .wg{display:grid;grid-template-columns:auto 130px 1fr;gap:10px;align-items:center;text-align:left}
 .rank{display:grid;grid-template-columns:auto auto auto;gap:6px 28px;font-size:clamp(20px,3vw,40px);font-weight:900;text-align:left;align-items:baseline}
 .rank b{font-family:var(--num);font-weight:400;text-align:right}
@@ -105,7 +105,7 @@ dialog label.ck{display:flex;gap:10px;align-items:center}
     <section>
       <h2>玩家或隊伍</h2>
       <div id="players" style="display:grid;gap:8px"></div>
-      <div class="row"><button id="addP">加一位</button><span class="soft">左邊的數字就是他的鍵盤搶答鍵</span></div>
+      <div class="row"><button id="addP">加一位</button><span class="soft">左邊是他的鍵盤搶答鍵，最多 12 人</span></div>
       <div class="row" style="margin-top:10px">
         <button class="go" id="start">開始新遊戲</button>
         <button id="resume" hidden>繼續上次的遊戲</button>
@@ -118,7 +118,7 @@ dialog label.ck{display:flex;gap:10px;align-items:center}
       <p id="netMsg">開房後，朋友用手機掃 QR Code 加入。不開房也能玩，用鍵盤數字鍵，或由主持人點玩家名字。</p>
       <div class="row"><button id="room">開啟手機搶答房</button></div>
       <div id="qr"></div><p id="link" style="overflow-wrap:anywhere"></p>
-      <p class="soft">版本 2</p>
+      <p class="soft">版本 3</p>
     </section>
   </div>
 </main>
@@ -172,6 +172,7 @@ dialog label.ck{display:flex;gap:10px;align-items:center}
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const money=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US');
 const show=v=>['home','edit','game','phone'].forEach(x=>$(x).hidden=x!==v);
+const MAX=12,KEYS='1234567890-='; // 人數上限與各玩家的鍵盤搶答鍵
 let tt; const toast=s=>{$('toast').textContent=s;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,3500)};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('jp_'+k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem('jp_'+k,JSON.stringify(v))}catch{toast('瀏覽器存不下，請匯出備份')}};
@@ -303,6 +304,7 @@ function ui(){
   $('rname').textContent=G.stage==='final'?'最終題':(G.r?'第二輪・雙倍分數':'第一輪')+(C?'':'　輪到 '+P(G.ctl).name+' 選題');
   $('nextR').textContent=G.r?'進最終題':'下一輪';$('nextR').disabled=!!C||G.stage==='final';$('undo').disabled=!hist.length||!!C&&C.ph!=='done';
   $('mute').textContent='音效：'+(cfg.mute?'關':'開');
+  const np=G.players.length;$('scores').className=np>6?'many':'';$('scores').style.setProperty('--n',Math.ceil(np/2));
   $('scores').innerHTML=G.players.map((p,i)=>`<button data-i="${i}" class="${p.score<0?'neg ':''}${i===G.ctl&&G.stage==='board'?'ctl ':''}${C?.who===i?'hit ':''}${C&&C.out.includes(i)?'out':''}">${i+1}. ${esc(p.name)}${offline(i)?'（斷線）':''}<b>${money(p.score)}</b></button>`).join('');
   hostUI();
 }
@@ -365,7 +367,7 @@ function finalStart(){
   G.stage='final';killMedia();const list=G.players.map((p,i)=>({p:i,w:null,a:''})).filter(x=>P(x.p).score>0);
   if(!list.length||!filled(pack.final))return ending();
   F={ph:'wager',list,i:0};
-  $('stage').onclick=null;$('stage').innerHTML=`<form class="panel"><p>最終題類別</p><p class="big">${esc(pack.final.cat)}</p><p>分數大於 0 的人可以參加。每人暗中下注 $0 到自己的總分${conns.size?'，手機玩家在手機上輸入':''}。</p><div id="wl" style="display:grid;gap:8px">${list.map((x,k)=>`<label class="row"><span style="width:9em;text-align:right">${esc(P(x.p).name)}</span><input class="secret" id="fw${k}" inputmode="numeric" autocomplete="off" style="width:150px"><span id="fs${k}"></span></label>`).join('')}</div><button class="go">下注完成，看題目</button></form>`;
+  $('stage').onclick=null;$('stage').innerHTML=`<form class="panel"><p>最終題類別</p><p class="big">${esc(pack.final.cat)}</p><p>分數大於 0 的人可以參加。每人暗中下注 $0 到自己的總分${conns.size?'，手機玩家在手機上輸入':''}。</p><div id="wl" style="display:grid;gap:8px;grid-template-columns:repeat(${list.length>6?2:1},auto)">${list.map((x,k)=>`<label class="row"><span style="width:9em;text-align:right">${esc(P(x.p).name)}</span><input class="secret" id="fw${k}" inputmode="numeric" autocomplete="off" style="width:150px"><span id="fs${k}"></span></label>`).join('')}</div><button class="go">下注完成，看題目</button></form>`;
   $('stage').firstChild.onsubmit=e=>{e.preventDefault();for(const[k,x]of list.entries()){const v=$('fw'+k).value.trim();if(v!==''){if(!/^\d+$/.test(v))return toast(P(x.p).name+' 的下注要填數字');x.w=Math.min(P(x.p).score,+v)}if(x.w===null)return toast('還在等 '+P(x.p).name+' 下注')}
     F.ph='answer';C={q:pack.final,cat:pack.final.cat,v:0,out:[],who:null,ph:'read',fin:true};clueView()};
   ui();saveG();
@@ -379,7 +381,7 @@ function judge(){
 }
 function ending(){
   killMedia();stopT();C=null;G.stage='final';G.over=true;const s=G.players.slice().sort((a,b)=>b.score-a.score||(b.tb||0)-(a.tb||0)),tie=s.filter(p=>p.score===s[0].score&&!s[0].tb);
-  $('stage').onclick=null;$('stage').innerHTML=`<div class="panel"><p class="soft">最終題答案：${esc(pack.final.a)}</p><p class="big">${tie.length>1?'平手！':esc(s[0].name)+' 獲勝'}</p><div class="rank">${s.map((p,i)=>`<span>${i+1}</span><span>${esc(p.name)}</span><b>${money(p.score)}</b>`).join('')}</div>${tie.length>1?`<p>加賽一題，先答對的人獲勝。點選贏家：</p><div class="ctr">${tie.map(p=>`<button data-w="${G.players.indexOf(p)}">${esc(p.name)}</button>`).join('')}</div>`:''}</div>`;
+  $('stage').onclick=null;$('stage').innerHTML=`<div class="panel"><p class="soft">最終題答案：${esc(pack.final.a)}</p><p class="big">${tie.length>1?'平手！':esc(s[0].name)+' 獲勝'}</p><div class="rank" style="${s.length>6?`grid-template-columns:repeat(2,auto auto auto);font-size:clamp(16px,2vw,26px)`:''}">${s.map((p,i)=>`<span>${i+1}</span><span>${esc(p.name)}</span><b>${money(p.score)}</b>`).join('')}</div>${tie.length>1?`<p>加賽一題，先答對的人獲勝。點選贏家：</p><div class="ctr">${tie.map(p=>`<button data-w="${G.players.indexOf(p)}">${esc(p.name)}</button>`).join('')}</div>`:''}</div>`;
   $('stage').querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{P(+b.dataset.w).tb=1;ending()});ui();saveG();
 }
 function resume(){G=load('game');if(!G)return;if(!peer&&load('roomOn')&&location.protocol!=='file:')openRoom();C=F=null;hist=[];G.players.forEach((p,i)=>cids[i]=p.cid);show('game');G.stage==='final'?(G.over?ending():finalStart()):board()}
@@ -399,7 +401,7 @@ function hostUI(){
 function key(e){
   if(!G||$('game').hidden||e.repeat||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
   const k=e.key.toLowerCase();
-  if(/^[1-8]$/.test(k))buzz(+k-1);
+  if(KEYS.includes(k)&&k.length===1)buzz(KEYS.indexOf(k));
   else if(k===' '&&C){e.preventDefault();const a=acts()[0];if(['open','timer','back','fstart'].includes(a))act(a)}
   else if(k==='o')act('ok');else if(k==='x')act('no');
 }
@@ -418,7 +420,7 @@ document.querySelector('#game').addEventListener('click',e=>{if(e.target.tagName
 /* ───────── 首頁 ───────── */
 let cids=[];
 function home(){show('home');$('hTitle').textContent=document.title=pack.title;$('secA').value=cfg.a;$('secB').value=cfg.b;$('resume').hidden=!load('game');plist()}
-function plist(){$('players').innerHTML=cfg.names.map((n,i)=>`<div class="pl"><b>${i+1}</b><input maxlength="12" value="${esc(n)}" data-i="${i}" aria-label="玩家 ${i+1}"><button data-d="${i}" aria-label="移除">×</button></div>`).join('');$('addP').disabled=cfg.names.length>=8;$('start').disabled=!cfg.names.length}
+function plist(){$('players').innerHTML=cfg.names.map((n,i)=>`<div class="pl"><b>${KEYS[i]}</b><input maxlength="12" value="${esc(n)}" data-i="${i}" aria-label="玩家 ${i+1}"><button data-d="${i}" aria-label="移除">×</button></div>`).join('');$('addP').disabled=cfg.names.length>=MAX;$('start').disabled=!cfg.names.length}
 $('players').oninput=e=>{cfg.names[e.target.dataset.i]=e.target.value;saveCfg()};
 $('players').onclick=e=>{const d=e.target.dataset.d;if(d!==undefined){cfg.names.splice(d,1);const c=cids.splice(d,1)[0];if(c)for(const[k,x]of conns)if(x.cid===c){k.send({t:'bye'});setTimeout(()=>k.close(),200)}saveCfg();plist()}};
 $('addP').onclick=()=>{cfg.names.push('玩家'+(cfg.names.length+1));saveCfg();plist()};
@@ -449,7 +451,8 @@ $('dU').oninput=()=>{const u=$('dU').value,i=ytInfo(u);if(i&&u.length>11){$('dM'
 $('dF').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=f.type.split('/')[0];if(TY[t])$('dM').value=t;cur.file='f'+Date.now()+Math.random().toString(36).slice(2,7);cur.fname=f.name;$('dU').value='';dl();cur.wait=putFile(cur.file,f);await cur.wait};
 const dMedia=()=>{const t=$('dM').value;if(!t)return;const yt=t==='yt';return{type:t,cover:$('dC').value,src:$('dU').value.trim(),...(cur.file&&!yt?{file:cur.file,fname:cur.fname}:{}),start:+$('dS').value||undefined,end:+$('dE').value||undefined}};
 $('dP').onclick=async()=>{$('prev').hidden=false;await cur.wait;mountMedia($('prev'),dMedia())};
-$('dlg').onclose=()=>{killMedia();$('prev').innerHTML='';if($('dlg').returnValue==='ok'){Object.assign(cur.q,{q:$('dQ').value.trim(),a:$('dA').value.trim(),m:dMedia(),dd:$('dD').checked||undefined});savePack();edit()}};
+$('dlg').onclose=()=>{killMedia();$('prev').innerHTML=''};
+$('dlg').firstElementChild.onsubmit=e=>{if(e.submitter?.value==='no')return;Object.assign(cur.q,{q:$('dQ').value.trim(),a:$('dA').value.trim(),m:dMedia(),dd:$('dD').checked||undefined});savePack();edit()}; // 按下儲存當下就寫入
 $('back').onclick=home;
 $('demo').onclick=()=>{if(confirm('會蓋掉目前的題庫，確定嗎？')){pack=demo();savePack();edit()}};
 $('blank').onclick=()=>{if(confirm('會清空目前的題庫，確定嗎？')){pack=blank();savePack();edit()}};
@@ -496,8 +499,8 @@ function onPhone(c,d){
   if(d.t==='hi'){
     const cid=String(d.cid).slice(0,40),name=String(d.name).trim().slice(0,12)||'無名氏';let i=cids.indexOf(cid);
     if(i<0){const list=G?G.players.map(p=>p.name):cfg.names;i=list.findIndex((n,k)=>n===name&&(!cids[k]||!live(cids[k]))); // 同名且沒人在線就坐進去，換手機也能接手
-      if(i<0&&!G){i=cfg.names.findIndex((n,k)=>!cids[k]&&/^玩家[一二三\d]$/.test(n));if(i<0&&cfg.names.length<8)i=cfg.names.length;if(i>=0){cfg.names[i]=name;saveCfg()}}
-      if(i<0)return c.send({t:'full',msg:G?'遊戲已開始，請用計分板上的名字加入':'人數已滿（最多 8 人）'});
+      if(i<0&&!G){i=cfg.names.findIndex((n,k)=>!cids[k]&&/^玩家([一二三]|\d+)$/.test(n));if(i<0&&cfg.names.length<MAX)i=cfg.names.length;if(i>=0){cfg.names[i]=name;saveCfg()}}
+      if(i<0)return c.send({t:'full',msg:G?'遊戲已開始，請用計分板上的名字加入':'人數已滿（最多 '+MAX+' 人）'});
       cids[i]=cid;if(G){P(i).cid=cid;save('game',G)}plist()}
     for(const[k,x]of conns)if(x.cid===cid&&k!==c){conns.delete(k);try{k.send({t:'dup'})}catch{}setTimeout(()=>k.close(),200)}
     conns.set(c,{cid,seen:Date.now()});push(c);if(G)ui();return}
