@@ -118,6 +118,7 @@ dialog label.ck{display:flex;gap:10px;align-items:center}
       <p id="netMsg">開房後，朋友用手機掃 QR Code 加入。不開房也能玩，用鍵盤數字鍵，或由主持人點玩家名字。</p>
       <div class="row"><button id="room">開啟手機搶答房</button></div>
       <div id="qr"></div><p id="link" style="overflow-wrap:anywhere"></p>
+      <p class="soft">版本 2</p>
     </section>
   </div>
 </main>
@@ -297,11 +298,12 @@ function board(){
   if(!n){$('stage').onclick=null;$('stage').innerHTML=`<div class="panel"><p class="big">${G.r?'第二輪結束':'第一輪結束'}</p><button class="go">${G.r?'進入最終題':'進入第二輪'}</button></div>`;$('stage').querySelector('button').onclick=()=>act('next')}
   ui();saveG();
 }
+const live=cid=>[...conns.values()].some(x=>x.cid===cid),offline=i=>!!(peer&&cids[i]&&!live(cids[i]));
 function ui(){
   $('rname').textContent=G.stage==='final'?'最終題':(G.r?'第二輪・雙倍分數':'第一輪')+(C?'':'　輪到 '+P(G.ctl).name+' 選題');
   $('nextR').textContent=G.r?'進最終題':'下一輪';$('nextR').disabled=!!C||G.stage==='final';$('undo').disabled=!hist.length||!!C&&C.ph!=='done';
   $('mute').textContent='音效：'+(cfg.mute?'關':'開');
-  $('scores').innerHTML=G.players.map((p,i)=>`<button data-i="${i}" class="${p.score<0?'neg ':''}${i===G.ctl&&G.stage==='board'?'ctl ':''}${C?.who===i?'hit ':''}${C&&C.out.includes(i)?'out':''}">${i+1}. ${esc(p.name)}<b>${money(p.score)}</b></button>`).join('');
+  $('scores').innerHTML=G.players.map((p,i)=>`<button data-i="${i}" class="${p.score<0?'neg ':''}${i===G.ctl&&G.stage==='board'?'ctl ':''}${C?.who===i?'hit ':''}${C&&C.out.includes(i)?'out':''}">${i+1}. ${esc(p.name)}${offline(i)?'（斷線）':''}<b>${money(p.score)}</b></button>`).join('');
   hostUI();
 }
 /* C.ph：wager 下注、read 唸題、open 開放搶答、buzz 作答中、done 公布 */
@@ -319,10 +321,10 @@ function clueView(){
   if(m)mountMedia($('media'),m);
   clueUI();
 }
-const BT={open:['開放搶答（空白鍵）','go'],timer:['唸完了，開始計時','go'],ok:['答對（O）','go'],no:['答錯（X）','no'],skip:['沒人答，公布答案',''],back:['回到題板（空白鍵）','go'],fstart:['開始 30 秒','go'],fjudge:['進入公布','go']};
-function acts(){if(!C)return[];if(C.fin)return C.ph==='read'?['fstart']:C.ph==='open'?['fjudge']:[];return{wager:[],read:C.dd?['timer']:['open','skip'],open:['skip'],buzz:['ok','no'],done:['back']}[C.ph]}
+const BT={open:['開放搶答（空白鍵）','go'],timer:['唸完了，開始計時','go'],ok:['答對（O）','go'],no:['答錯（X）','no'],skip:['沒人答，公布答案',''],reveal:['公布答案','go'],reopen:['再開放一次搶答',''],back:['回到題板（空白鍵）','go'],fstart:['開始 30 秒','go'],fjudge:['進入公布','go']};
+function acts(){if(!C)return[];if(C.fin)return C.ph==='read'?['fstart']:C.ph==='open'?['fjudge']:[];return{wager:[],read:C.dd?['timer']:['open','skip'],open:['skip'],buzz:['ok','no'],timeup:['reveal','reopen'],done:['back']}[C.ph]}
 function clueUI(){
-  $('btns').innerHTML=acts().map(a=>`<button data-a="${a}" class="${BT[a][1]}">${BT[a][0]}</button>`).join('')+(C.ph==='open'&&!C.fin?'<b>搶答開放中</b>':C.ph==='buzz'?`<b>${esc(P(C.who).name)} 作答</b>`:'');
+  $('btns').innerHTML=acts().map(a=>`<button data-a="${a}" class="${BT[a][1]}">${BT[a][0]}</button>`).join('')+(C.ph==='open'&&!C.fin?'<b>搶答開放中</b>':C.ph==='timeup'?'<b>時間到，沒有人搶答</b>':C.ph==='buzz'?`<b>${esc(P(C.who).name)} 作答${C.late?'，時間到':''}</b>`:'');
   $('btns').onclick=e=>{const a=e.target.dataset.a;if(a)act(a)};
   $('ans').textContent=C.ph==='done'?C.q.a:'';ui();pushAll();
 }
@@ -332,7 +334,8 @@ function startT(sec,hot,end){stopT();T={t:sec*1000,sec:sec*1000,last:performance
     const i=document.querySelector('.timer i');if(i)i.style.width=Math.max(0,T.t/T.sec*100)+'%';if(T.t<=0){const e=T.end;stopT();e()}};raf=setInterval(f,40)}
 function stopT(){clearInterval(raf);T=null;const i=document.querySelector('.timer i');if(i)i.style.width=0}
 let openAt=0,cand=null;const lock={};
-function openBuzz(){C.ph='open';C.who=null;C.n=++G.seq||(G.seq=1);cand=null;openAt=performance.now();clueUI();startT(cfg.b,false,()=>{SFX.time();finish()})}
+function openBuzz(){C.ph='open';C.who=null;C.n=++G.seq||(G.seq=1);cand=null;openAt=performance.now();clueUI();startT(cfg.b,false,timeUp)}
+function timeUp(){if(cand)return;SFX.time();M?.pause();C.ph='timeup';clueUI()} // 有人壓線按到就讓他作答；時間到不公布答案，等主持人按
 /* 搶答統一入口：鍵盤、滑鼠、手機都走這裡。rt = 從開放到按下的毫秒 */
 function buzz(i,rt,net){
   if(!C||C.fin||C.dd||!P(i)||C.out.includes(i))return;
@@ -340,16 +343,17 @@ function buzz(i,rt,net){
   if(C.ph!=='open')return;
   if(!net){if(performance.now()<(lock[i]||0))return;rt=performance.now()-openAt}
   if(cand){if(!cand.some(c=>c.i===i))cand.push({i,rt});return}
-  cand=[{i,rt}];const n=C.n,win=()=>{if(!C||C.n!==n||C.ph!=='open')return;const b=cand.sort((a,b)=>a.rt-b.rt)[0];cand=null;C.who=b.i;C.ph='buzz';M?.pause();SFX.buzz();clueUI();startT(cfg.a,true,()=>SFX.time())};
+  cand=[{i,rt}];const n=C.n,win=()=>{if(!C||C.n!==n||C.ph!=='open')return;const b=cand.sort((a,b)=>a.rt-b.rt)[0];cand=null;C.who=b.i;C.late=false;C.ph='buzz';M?.pause();SFX.buzz();clueUI();startT(cfg.a,true,lateUp)};
   conns.size?setTimeout(win,200):win(); // 有手機時等 0.2 秒，讓網路慢的人也能比到反應時間
 }
+const lateUp=()=>{SFX.time();C.late=true;clueUI()};
 function finish(){stopT();C.ph='done';C.who=null;M?.pause();M?.cover('show');if(!G.used.includes(C.k))G.used.push(C.k);clueUI();saveG()}
 function act(a){
   if(a==='next'){if(C)return;snap();if(G.r===0){G.r=1;G.used=[];G.dd=pickDD(1);G.ctl=G.players.reduce((m,p,i)=>p.score<P(m).score?i:m,0);board();if(!left())return;toast('分數最低的 '+P(G.ctl).name+' 先選')}else finalStart();return}
   if(!C||!acts().includes(a))return;
-  if(a==='open')openBuzz();
-  if(a==='timer'){C.ph='buzz';M?.pause();clueUI();startT(cfg.a,true,()=>SFX.time())}
-  if(a==='skip')finish();
+  if(a==='open'||a==='reopen')openBuzz();
+  if(a==='timer'){C.ph='buzz';M?.pause();clueUI();startT(cfg.a,true,lateUp)}
+  if(a==='skip'||a==='reveal')finish();
   if(a==='back')board();
   if(a==='ok'){P(C.who).score+=C.v;G.ctl=C.who;SFX.ok();finish()}
   if(a==='no'){P(C.who).score-=C.v;SFX.no();stopT();C.out.push(C.who);if(C.dd||C.out.length>=G.players.length)finish();else openBuzz()}
@@ -369,8 +373,8 @@ function finalStart(){
 function judge(){
   const x=F.list[F.i];if(!x)return ending();
   if(F.i===0){killMedia();snap()}
-  $('stage').innerHTML=`<div class="panel"><p style="max-width:40em">${esc(pack.final.q)}</p><p class="big">${esc(P(x.p).name)}</p>${x.a?`<p class="big" style="font-size:36px">「${esc(x.a)}」</p>`:'<p>請說出或亮出你的答案</p>'}<p id="fr"></p><div class="ctr"><button class="go">答對</button><button class="no">答錯</button></div></div>`;
-  const[ok,no]=$('stage').querySelectorAll('button'),go=s=>{P(x.p).score+=s*x.w;s>0?SFX.ok():SFX.no();ok.parentNode.innerHTML='<button class="go">下一位</button>';$('fr').innerHTML=`<b class="big">${s>0?'+':'-'}${money(x.w)}</b>`;$('stage').querySelector('button').onclick=()=>{F.i++;judge()};ui();save('game',G);pushAll()};
+  $('stage').innerHTML=`<div class="panel"><p style="max-width:40em">${esc(pack.final.q)}</p><p class="big">${esc(P(x.p).name)}</p>${x.a||x.d?`<p class="big" style="font-size:36px">「${esc(x.a||x.d)}」</p>`:'<p>請說出或亮出你的答案</p>'}<p id="fr"></p><div class="ctr"><button class="go">答對</button><button class="no">答錯</button></div></div>`;
+  const[ok,no]=$('stage').querySelectorAll('button'),go=s=>{P(x.p).score+=s*x.w;s>0?SFX.ok():SFX.no();ok.parentNode.innerHTML='<button class="go">下一位</button>';$('fr').innerHTML=`<b class="big">${s>0?'+':'-'}${money(x.w)}</b>`;$('stage').querySelector('button').onclick=()=>{F.i++;judge()};ui();pushAll()}; // 判分途中不存檔，重新整理會從下注重來，不會重複加分
   ok.onclick=()=>go(1);no.onclick=()=>go(-1);ui();
 }
 function ending(){
@@ -378,7 +382,7 @@ function ending(){
   $('stage').onclick=null;$('stage').innerHTML=`<div class="panel"><p class="soft">最終題答案：${esc(pack.final.a)}</p><p class="big">${tie.length>1?'平手！':esc(s[0].name)+' 獲勝'}</p><div class="rank">${s.map((p,i)=>`<span>${i+1}</span><span>${esc(p.name)}</span><b>${money(p.score)}</b>`).join('')}</div>${tie.length>1?`<p>加賽一題，先答對的人獲勝。點選贏家：</p><div class="ctr">${tie.map(p=>`<button data-w="${G.players.indexOf(p)}">${esc(p.name)}</button>`).join('')}</div>`:''}</div>`;
   $('stage').querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{P(+b.dataset.w).tb=1;ending()});ui();saveG();
 }
-function resume(){G=load('game');if(!G)return;C=F=null;hist=[];G.players.forEach((p,i)=>cids[i]=p.cid);show('game');G.stage==='final'?(G.over?ending():finalStart()):board()}
+function resume(){G=load('game');if(!G)return;if(!peer&&load('roomOn')&&location.protocol!=='file:')openRoom();C=F=null;hist=[];G.players.forEach((p,i)=>cids[i]=p.cid);show('game');G.stage==='final'?(G.over?ending():finalStart()):board()}
 
 /* 主持人視窗：同一台電腦的第二個視窗，只有主持人看 */
 let HW=null;
@@ -386,7 +390,7 @@ $('hostW').onclick=()=>{HW=window.open('','jpHost','width=460,height=640');if(!H
   HW.document.title='主持人視窗';HW.document.body.style.cssText='font:18px/1.5 sans-serif;margin:20px;background:#fff;color:#111';HW.document.onkeydown=key;HW.document.body.onclick=e=>{const a=e.target.dataset?.a;if(a)act(a)};hostUI()};
 function hostUI(){
   if(!HW||HW.closed||!G)return;const b='font:700 18px sans-serif;padding:14px 18px;margin:0 8px 8px 0;cursor:pointer';
-  HW.document.body.innerHTML=(C?`<p>${esc(C.cat)}・${C.fin?'最終題':money(C.v)}</p><h2>${C.ph==='wager'?'等待下注':esc(C.q.q)}</h2><h1 style="color:#a3122a">${C.ph==='wager'?'':esc(C.q.a)}</h1><p>${C.ph==='buzz'?esc(P(C.who).name)+' 作答中':C.ph==='open'?'等待搶答':''}</p>${acts().map(a=>`<button data-a="${a}" style="${b}">${BT[a][0]}</button>`).join('')}`
+  HW.document.body.innerHTML=(C?`<p>${esc(C.cat)}・${C.fin?'最終題':money(C.v)}</p><h2>${C.ph==='wager'?'等待下注':esc(C.q.q)}</h2><h1 style="color:#a3122a">${C.ph==='wager'?'':esc(C.q.a)}</h1><p>${C.ph==='buzz'?esc(P(C.who).name)+' 作答中':C.ph==='open'?'等待搶答':C.ph==='timeup'?'時間到，沒有人搶答':''}</p>${acts().map(a=>`<button data-a="${a}" style="${b}">${BT[a][0]}</button>`).join('')}`
    :`<h2>${G.stage==='final'?'最終題答案：'+esc(pack.final.a):'等待 '+esc(P(G.ctl).name)+' 選題'}</h2><p>題目打開後，答案會出現在這裡。請把這個視窗留在自己的螢幕，不要投影出去。</p>`)
    +G.players.map(p=>`<p style="margin:4px 0">${esc(p.name)}　${money(p.score)}</p>`).join('');
 }
@@ -402,7 +406,7 @@ function key(e){
 addEventListener('keydown',key);
 $('scores').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;
   if(C&&!C.fin&&C.ph==='open')return buzz(i);
-  if(C&&C.ph!=='done')return;
+  if(C&&C.ph!=='done'||F?.ph==='judge'&&!G.over)return;
   const v=prompt('修改 '+P(i).name+' 的分數',P(i).score);if(v!==null&&/^-?\d+$/.test(v.trim())){snap();P(i).score=+v;ui();saveG();if(G.over)ending()}};
 $('undo').onclick=()=>{if(!hist.length)return;clearTimeout(F?.t);killMedia();stopT();C=F=null;const seq=G.seq;G=JSON.parse(hist.pop());G.seq=seq;G.stage==='final'?(G.over?ending():finalStart()):board();toast('已復原')};
 $('nextR').onclick=()=>{if(!left()||confirm('還有題目沒選，要直接進下一輪嗎？'))act('next')};
@@ -419,7 +423,7 @@ $('players').oninput=e=>{cfg.names[e.target.dataset.i]=e.target.value;saveCfg()}
 $('players').onclick=e=>{const d=e.target.dataset.d;if(d!==undefined){cfg.names.splice(d,1);const c=cids.splice(d,1)[0];if(c)for(const[k,x]of conns)if(x.cid===c){k.send({t:'bye'});setTimeout(()=>k.close(),200)}saveCfg();plist()}};
 $('addP').onclick=()=>{cfg.names.push('玩家'+(cfg.names.length+1));saveCfg();plist()};
 for(const[i,k]of[['secA','a'],['secB','b']])$(i).onchange=e=>{cfg[k]=Math.min(60,Math.max(3,+e.target.value||5));e.target.value=cfg[k];saveCfg()};
-$('start').onclick=()=>{if(!pack.rounds.flat().some(c=>c.clues.some(filled)))return toast('題庫是空的，先去編輯題目');if(load('game')&&!load('game').over&&!confirm('上次的遊戲還沒結束，要重新開始嗎？'))return;newGame()};
+$('start').onclick=()=>{if(!pack.rounds.flat().some(c=>c.clues.some(filled)))return toast('題庫是空的，先去編輯題目');if(load('game')&&!load('game').over&&!confirm('上次的遊戲還沒結束，要重新開始嗎？'))return;if(!peer)save('roomOn',false);newGame()};
 $('resume').onclick=resume;$('toEdit').onclick=()=>{show('edit');edit()};
 
 /* ───────── 編輯器 ───────── */
@@ -467,58 +471,67 @@ $('impF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
 const conns=new Map,PRE='jpdy-room-';
 const own=new URLSearchParams(location.search).get('peer'),popt=own?{host:own.split(':')[0],port:+own.split(':')[1]||443,path:'/',secure:!/^(localhost|127\.|192\.168\.|10\.)/.test(own)}:{};
 const peerLib=()=>window.Peer?Promise.resolve():script('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js');
-let peer=null;
-$('room').onclick=async()=>{
+let peer=null,tries=0;
+$('room').onclick=()=>openRoom();
+async function openRoom(){
   if(location.protocol==='file:')return $('netMsg').textContent='手機打不開你電腦裡的檔案。請先把這個 HTML 放到網址上（例如 GitHub Pages 或 Netlify Drop），再從那個網址開房。';
   if(peer)return;$('room').disabled=true;$('netMsg').textContent='開房中…';
-  const fail=s=>{$('netMsg').textContent=s;$('room').disabled=false;try{peer?.destroy()}catch{}peer=null};
+  const fail=s=>{$('netMsg').textContent=s;$('room').disabled=false;const o=peer;peer=null;try{o?.destroy()}catch{}};let opened=false;
   try{await peerLib()}catch{return fail('載不到連線程式，請檢查網路後再試。')}
   const code=load('code')||Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b%31]).join('');save('code',code);
-  peer=new Peer(PRE+code,popt);
-  peer.on('open',async()=>{const u=location.href.split('#')[0]+'#join='+code;$('netMsg').textContent=/^(localhost|127\.)/.test(location.hostname)?'房間開好了，但這是只有本機能開的 localhost 網址，手機要用電腦的區域網路 IP 或公開網址。':'房間開好了，手機掃這個加入：';$('link').innerHTML=`<a href="${esc(u)}" target="_blank">${esc(u)}</a>`;
+  const me=peer=new Peer(PRE+code,popt);
+  peer.on('open',async()=>{if(opened)return;opened=true;tries=0;save('roomOn',true);if(G)ui();const u=location.href.split('#')[0]+'#join='+code;$('netMsg').textContent=/^(localhost|127\.)/.test(location.hostname)?'房間開好了，但這是只有本機能開的 localhost 網址，手機要用電腦的區域網路 IP 或公開網址。':'房間開好了，手機掃這個加入：';$('link').innerHTML=`<a href="${esc(u)}" target="_blank">${esc(u)}</a>`;
     try{if(!window.qrcode)await script('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');const q=qrcode(0,'M');q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:5,margin:3})}catch{}});
-  peer.on('disconnected',()=>setTimeout(()=>peer&&!peer.destroyed&&peer.reconnect(),2000));
-  peer.on('error',e=>{if(e.type==='unavailable-id'){save('code',null);fail('房號被佔用了，請再按一次。')}else if(['network','server-error','socket-error'].includes(e.type)&&!conns.size)fail('連不上配對伺服器，請稍後再試，或先用鍵盤搶答。')});
-  peer.on('connection',c=>{c.on('data',d=>onPhone(c,d));const bye=()=>{if(conns.delete(c)&&G)toast('有手機斷線了')};c.on('close',bye);c.on('error',bye)});
+  peer.on('disconnected',()=>setTimeout(()=>{if(opened&&!me.destroyed&&me.disconnected)me.reconnect()},2000));
+  peer.on('error',e=>{if(opened)return; // 房間開過之後，已連上的手機不受配對伺服器影響，背景自動重試
+    if(e.type==='unavailable-id'){if(++tries<25){fail('正在取回原本的房間，請稍等…');$('room').disabled=true;setTimeout(openRoom,3000)}else{tries=0;save('code',null);fail('原本的房號拿不回來，請再按一次開新房，並請大家重新掃碼。')}}else if(['network','server-error','socket-error'].includes(e.type))fail('連不上配對伺服器，請稍後再試，或先用鍵盤搶答。')});
+  peer.on('connection',c=>{c.on('data',d=>onPhone(c,d));const bye=()=>drop(c);c.on('close',bye);c.on('error',bye)});
 };
+function drop(c){const x=conns.get(c);if(!x)return;conns.delete(c);try{c.close()}catch{}if(G){const i=cids.indexOf(x.cid);if(i>=0&&!live(x.cid))toast(P(i).name+' 的手機斷線了');ui()}}
+setInterval(()=>{const n=Date.now();for(const[c,x]of conns)if(n-x.seen>9000)drop(c)},2000); // 手機每 3 秒報到，9 秒沒消息就算斷線
 function onPhone(c,d){
   if(!d||typeof d!=='object')return;
+  if(conns.has(c))conns.get(c).seen=Date.now();
+  if(d.t==='ping'){c.send({t:'pong'});return}
   if(d.t==='hi'){
     const cid=String(d.cid).slice(0,40),name=String(d.name).trim().slice(0,12)||'無名氏';let i=cids.indexOf(cid);
-    if(i<0){const list=G?G.players.map(p=>p.name):cfg.names;i=list.findIndex((n,k)=>n===name&&!cids[k]); // 同名且還沒人認領就坐進去
+    if(i<0){const list=G?G.players.map(p=>p.name):cfg.names;i=list.findIndex((n,k)=>n===name&&(!cids[k]||!live(cids[k]))); // 同名且沒人在線就坐進去，換手機也能接手
       if(i<0&&!G){i=cfg.names.findIndex((n,k)=>!cids[k]&&/^玩家[一二三\d]$/.test(n));if(i<0&&cfg.names.length<8)i=cfg.names.length;if(i>=0){cfg.names[i]=name;saveCfg()}}
       if(i<0)return c.send({t:'full',msg:G?'遊戲已開始，請用計分板上的名字加入':'人數已滿（最多 8 人）'});
       cids[i]=cid;if(G){P(i).cid=cid;save('game',G)}plist()}
-    for(const[k,x]of conns)if(x.cid===cid&&k!==c){conns.delete(k);k.close()}
-    conns.set(c,{cid});push(c);return}
+    for(const[k,x]of conns)if(x.cid===cid&&k!==c){conns.delete(k);try{k.send({t:'dup'})}catch{}setTimeout(()=>k.close(),200)}
+    conns.set(c,{cid,seen:Date.now()});push(c);if(G)ui();return}
   const x=conns.get(c);if(!x)return;const i=cids.indexOf(x.cid);if(i<0||!G)return;
   if(d.t==='buzz'&&C&&d.n===C.n&&Number.isFinite(d.rt))buzz(i,Math.max(0,d.rt),true);
   const k=F?.list.findIndex(y=>y.p===i)??-1,f=F?.list[k];
   if(d.t==='fw'&&F?.ph==='wager'&&f&&Number.isFinite(d.v)){f.w=Math.min(P(i).score,Math.max(0,Math.round(d.v)));$('fw'+k).value='';$('fw'+k).placeholder='已下注';push(c)}
   if(d.t==='fa'&&F?.ph==='answer'&&f&&C?.ph==='open'){f.a=String(d.v).slice(0,60);push(c)}
+  if(d.t==='fd'&&F?.ph==='answer'&&f&&C?.ph==='open')f.d=String(d.v).slice(0,60); // 還沒送出的草稿，時間到就用它
 }
-function push(c){const x=conns.get(c);if(!x)return;const i=cids.indexOf(x.cid);if(i<0)return;const p=G?P(i):null,f=F?.list.find(y=>y.p===i);
+function push(c){const x=conns.get(c);if(!x)return;const i=cids.indexOf(x.cid);if(i<0)return c.send({t:'full',msg:'請用計分板上的名字重新加入'});const p=G?P(i):null,f=F?.list.find(y=>y.p===i);
   c.send({t:'st',name:p?p.name:cfg.names[i],score:p?money(p.score):'',n:C?.n||0,
-    ph:!G?'lobby':C&&!C.fin?(C.dd?(C.who===i||C.ph==='wager'&&G.ctl===i?'you':'wait'):C.ph==='open'?(C.out.includes(i)?'out':'open'):C.ph==='buzz'?(C.who===i?'you':'late'):C.ph==='read'?'read':'wait'):F&&f?(F.ph==='wager'?(f.w===null?'fw':'sent'):F.ph==='answer'&&C?.ph==='open'?(f.a?'sent':'fa'):'wait'):'wait',max:p?.score||0,who:C?.who!=null&&P(C.who)?P(C.who).name:''})}
+    ph:!G?'lobby':C&&!C.fin?(C.dd?(C.who===i||C.ph==='wager'&&G.ctl===i?'you':'wait'):C.ph==='open'?(C.out.includes(i)?'out':'open'):C.ph==='buzz'?(C.who===i?'you':'late'):C.ph==='read'?'read':C.ph==='timeup'?'timeup':'wait'):F&&f?(F.ph==='wager'?(f.w===null?'fw':'sent'):F.ph==='answer'&&C?.ph==='open'?(f.a?'sent':'fa'):'wait'):'wait',max:p?.score||0,who:C?.who!=null&&P(C.who)?P(C.who).name:''})}
 const pushAll=()=>{for(const c of conns.keys())try{push(c)}catch{}};
 
 /* 手機端 */
 function phone(code){
   show('phone');document.title='搶答器';let cid=load('cid');if(!cid){cid=crypto.getRandomValues(new Uint32Array(3)).join('-');save('cid',cid)}
-  let me,c,st={},at=0,lk=0,done=false,joined=false,stop=false,rt;const msg=s=>$('phMsg').textContent=s;$('phName').value=load('nick','');
-  const TXT={lobby:'等待開始',wait:'等待下一題',read:'準備…',open:'搶！',you:'換你回答',late:'被搶走了',out:'這題已答錯'};
+  let me,c=null,st={},at=0,lk=0,done=false,joined=false,stop=false,rt,bad=0,heard=0;const msg=s=>$('phMsg').textContent=s;$('phName').value=load('nick','');
+  const TXT={lobby:'等待開始',wait:'等待下一題',read:'準備…',open:'搶！',you:'換你回答',late:'被搶走了',out:'這題已答錯',timeup:'時間到'};
   const draw=()=>{$('phN').textContent=st.name||'';$('phS').textContent=st.score||'';const f=['fw','fa'].includes(st.ph);$('phF').hidden=joined;$('phW').hidden=!joined||!f;$('bz').hidden=!joined||f;
     const locked=st.ph==='open'&&performance.now()<lk;$('bz').className=locked?'lock':st.ph==='open'&&!done?'open':st.ph==='you'?'won':'';$('bz').textContent=locked?'太早按了':done&&st.ph==='open'?'已按下':st.ph==='sent'?'已送出':TXT[st.ph]||'等待';
     if(f){$('phWt').textContent=st.ph==='fw'?`最終題下注，0 到 ${st.max}`:'寫下你的答案';$('phV').inputMode=st.ph==='fw'?'numeric':'text'}};
   const hi=()=>{if(c?.open&&$('phName').value.trim()&&load('want'))c.send({t:'hi',cid,name:$('phName').value.trim()})};
   const again=()=>{if(stop)return;msg('連線中斷，重新連線…');clearTimeout(rt);rt=setTimeout(link,1500)};
-  const link=()=>{if(stop||c?.open)return;if(!me||me.destroyed){me=new Peer(popt);me.on('open',dial);me.on('error',e=>{if(e.type==='peer-unavailable')msg('找不到房間，請主持人確認房間開著');again()});return}if(me.disconnected)me.reconnect();dial()};
-  const dial=()=>{if(stop||c?.open)return;const k=c=me.connect(PRE+code,{reliable:true});const to=setTimeout(()=>{if(!k.open){k.close();msg('連不上，試試換成同一個 Wi-Fi 或改用行動網路');clearTimeout(rt);rt=setTimeout(link,2500)}},9000);
-    k.on('open',()=>{clearTimeout(to);msg('已連線');hi()});k.on('close',()=>{if(k===c)again()});
-    k.on('data',d=>{if(d.t==='full'){save('want',false);joined=false;msg(d.msg);return draw()}if(d.t==='bye'){save('want',false);stop=true;joined=false;msg('主持人把你移出了，重新整理可再加入');return draw()}
+  const link=()=>{if(stop||c?.open)return;if(!me||me.destroyed){me=new Peer(popt);me.on('open',dial);me.on('error',e=>{if(e.type==='peer-unavailable')msg('找不到房間，請主持人確認房間開著');again()});return}if(me.disconnected)return me.reconnect();dial()};
+  setInterval(()=>{if(!c?.open)return;if(Date.now()-heard>9000){const k=c;c=null;k.close();again()}else c.send({t:'ping'})},3000);
+  const dial=()=>{if(stop||c?.open)return;const k=c=me.connect(PRE+code,{reliable:true});if(!k)return again();const to=setTimeout(()=>{if(!k.open&&k===c){k.close();if(++bad%3===0)me.destroy();msg('連不上，試試換成同一個 Wi-Fi 或改用行動網路');clearTimeout(rt);rt=setTimeout(link,2500)}},9000);
+    k.on('open',()=>{clearTimeout(to);bad=0;heard=Date.now();msg('已連線');hi()});k.on('close',()=>{if(k===c)again()});
+    k.on('data',d=>{if(k!==c)return;heard=Date.now();if(d.t==='pong')return;if(d.t==='dup'){stop=true;joined=false;msg('你已經在另一個分頁加入了');return draw()}if(d.t==='full'){save('want',false);joined=false;msg(d.msg);return draw()}if(d.t==='bye'){save('want',false);stop=true;joined=false;msg('主持人把你移出了，重新整理可再加入');return draw()}
       joined=true;msg('已連線');if(d.ph==='open'&&(d.n!==st.n||st.ph!=='open')){at=performance.now();done=false;navigator.vibrate?.(30);if(lk>at)setTimeout(draw,lk-at+5)}if(d.ph!==st.ph)$('phV').value='';st=d;draw()})};
   $('phF').onsubmit=e=>{e.preventDefault();const n=$('phName').value.trim();if(!n)return;save('nick',n);save('want',true);c?.open?hi():msg('連線中，連上後會自動加入');navigator.wakeLock?.request('screen').catch(()=>{})};
   $('phW').onsubmit=e=>{e.preventDefault();const v=$('phV').value.trim();if(!v)return;if(st.ph==='fw'&&!/^\d+$/.test(v))return msg('請輸入數字');c?.open&&c.send({t:st.ph,v:st.ph==='fw'?+v:v})};
+  $('phV').oninput=()=>{if(st.ph==='fa'&&c?.open)c.send({t:'fd',v:$('phV').value.trim()})};
   $('bz').onpointerdown=e=>{e.preventDefault();const n=performance.now();if(st.ph==='read'){lk=n+250;return}if(st.ph!=='open'||done||n<lk||!c?.open)return;done=true;c.send({t:'buzz',n:st.n,rt:n-at});navigator.vibrate?.(60);draw()};
   $('bz').onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat)$('bz').onpointerdown(e)};
   addEventListener('visibilitychange',()=>{if(!document.hidden){link();if(joined)navigator.wakeLock?.request('screen').catch(()=>{})}});
